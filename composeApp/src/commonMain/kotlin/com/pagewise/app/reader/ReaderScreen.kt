@@ -128,9 +128,12 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
     // Re-render on zoom change; render the pages around the viewport, load their text layer.
     LaunchedEffect(zoom) { pages.clear() }
     LaunchedEffect(currentPage.value, d, zoom) {
+        // Cap render scale: at 3x a page bitmap is already ~17MB, and Android heaps
+        // are small, so higher zoom pans over a 3x render instead of re-rendering bigger.
+        val renderScale = (1.5f * zoom).coerceAtMost(3f)
         for (page in (currentPage.value - 1)..(currentPage.value + 2)) {
             if (page in 0 until d.pageCount && !pages.containsKey(page)) {
-                val png = withContext(Dispatchers.Default) { d.renderPagePng(page, 1.5f * zoom) }
+                val png = withContext(Dispatchers.Default) { d.renderPagePng(page, renderScale) }
                 pages[page] = decodeImageBitmap(png)
             }
             if (page in 0 until d.pageCount && !spans.containsKey(page)) {
@@ -140,9 +143,10 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
             }
         }
         // Evict far-away pages so large documents don't grow memory without bound
-        // (PW-024). Structured concurrency cancels the loop when the viewport moves
+        // (PW-024). +/-2 keeps at most 5 pages alive; Android heap is the constraint.
+        // Structured concurrency cancels the loop when the viewport moves
         // between page renders; PDFBox itself is not interruptible mid-page.
-        val keep = (currentPage.value - 4)..(currentPage.value + 4)
+        val keep = (currentPage.value - 2)..(currentPage.value + 2)
         pages.keys.filter { it !in keep }.forEach { pages.remove(it) }
         spans.keys.filter { it !in keep }.forEach { spans.remove(it) }
     }
