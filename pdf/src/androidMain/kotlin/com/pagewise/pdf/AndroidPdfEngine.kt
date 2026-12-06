@@ -1,6 +1,7 @@
 package com.pagewise.pdf
 
 import android.content.Context
+import com.pagewise.core.model.PageRect
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor

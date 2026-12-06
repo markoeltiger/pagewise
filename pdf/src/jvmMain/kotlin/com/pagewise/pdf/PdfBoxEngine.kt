@@ -1,5 +1,6 @@
 package com.pagewise.pdf
 
+import com.pagewise.core.model.PageRect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
