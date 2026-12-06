@@ -54,7 +54,7 @@ class PdfBoxDocument(private val file: File) : PdfDocument {
                 var current = item
                 while (current != null) {
                     val page = runCatching { current!!.findDestinationPage(doc) }.getOrNull()
-                    val index = page?.let { doc.pages.indexOf(it) } ?: 0
+                    val index = page?.let { target -> doc.pages.indexOfFirst { it === target } } ?: 0
                     result += PdfOutlineItem(current!!.title, index.coerceAtLeast(0), depth)
                     walk(current!!.firstChild, depth + 1)
                     current = current!!.nextSibling
