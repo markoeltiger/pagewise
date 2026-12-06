@@ -68,7 +68,9 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
     val listState = rememberLazyListState()
     val pages = remember { mutableStateMapOf<Int, ImageBitmap>() }
     val spans = remember { mutableStateMapOf<Int, List<PdfTextSpan>>() }
+    var zoom by remember { mutableStateOf(1f) }
     var restored by remember { mutableStateOf(false) }
+    var commentTarget by remember { mutableStateOf<Annotation?>(null) }
 
     LaunchedEffect(bookId) {
         try {
@@ -80,8 +82,11 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
             doc = opened
             outline = runCatching { opened.outline() }.getOrDefault(emptyList())
             val saved = progress.getProgress(bookId, deviceId())
+            if (saved != null) {
+                zoom = saved.zoomScale.coerceIn(0.5f, 3f)
+                listState.scrollToItem(saved.pageIndex.coerceIn(0, opened.pageCount - 1))
+            }
             restored = true
-            if (saved != null) listState.scrollToItem(saved.pageIndex.coerceIn(0, opened.pageCount - 1))
         } catch (t: Throwable) {
             error = t.message ?: "Could not open PDF"
         }
@@ -106,22 +111,23 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
         derivedStateOf { listState.firstVisibleItemIndex.coerceIn(0, d.pageCount - 1) }
     }
 
-    // Save per-device progress when the visible page changes.
-    LaunchedEffect(currentPage.value) {
+    // Save per-device progress when the visible page or zoom changes.
+    LaunchedEffect(currentPage.value, zoom) {
         if (!restored) return@LaunchedEffect
         progress.saveProgress(
             ReadingProgress(
                 bookId = bookId, deviceId = deviceId(), pageIndex = currentPage.value,
-                scrollOffset = 0f, zoomScale = 1f, updatedAt = Clock.System.now(),
+                scrollOffset = 0f, zoomScale = zoom, updatedAt = Clock.System.now(),
             )
         )
     }
 
-    // Render the pages around the viewport, and load their text layer.
-    LaunchedEffect(currentPage.value, d) {
+    // Re-render on zoom change; render the pages around the viewport, load their text layer.
+    LaunchedEffect(zoom) { pages.clear() }
+    LaunchedEffect(currentPage.value, d, zoom) {
         for (page in (currentPage.value - 1)..(currentPage.value + 2)) {
             if (page in 0 until d.pageCount && !pages.containsKey(page)) {
-                val png = withContext(Dispatchers.Default) { d.renderPagePng(page, 1.5f) }
+                val png = withContext(Dispatchers.Default) { d.renderPagePng(page, 1.5f * zoom) }
                 pages[page] = decodeImageBitmap(png)
             }
             if (page in 0 until d.pageCount && !spans.containsKey(page)) {
@@ -136,10 +142,12 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
         val existing = annotations.firstOrNull { a ->
             a.pageIndex == page && a.selectedText == span.text
         }
+        if (existing != null) {
+            commentTarget = existing
+            return
+        }
         scope.launch {
-            if (existing != null) {
-                annotationsRepo.delete(existing.id)
-            } else {
+            run {
                 val now = Clock.System.now()
                 annotationsRepo.create(
                     Annotation(
@@ -159,6 +167,8 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
             page = currentPage.value,
             total = d.pageCount,
             bookmarked = bookmarks.any { it.pageIndex == currentPage.value },
+            zoom = zoom,
+            onZoom = { factor -> zoom = (zoom * factor).coerceIn(0.5f, 3f) },
             onToggleBookmark = {
                 val page = currentPage.value
                 val existing = bookmarks.firstOrNull { it.pageIndex == page }
@@ -245,6 +255,70 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
             }
         }
     }
+
+    commentTarget?.let { target ->
+        HighlightCommentDialog(
+            annotation = target,
+            onDismiss = { commentTarget = null },
+            onSave = { comment ->
+                scope.launch {
+                    annotationsRepo.update(
+                        target.copy(note = comment.ifBlank { null }, updatedAt = Clock.System.now())
+                    )
+                    commentTarget = null
+                }
+            },
+            onRemove = {
+                scope.launch {
+                    annotationsRepo.delete(target.id)
+                    commentTarget = null
+                }
+            },
+        )
+    }
+}
+
+/** Add or edit the comment attached to a highlight (PW-028). */
+@Composable
+private fun HighlightCommentDialog(
+    annotation: Annotation,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+    onRemove: () -> Unit,
+) {
+    var comment by remember(annotation.id) { mutableStateOf(annotation.note ?: "") }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Highlight", style = androidx.compose.material3.MaterialTheme.typography.titleLarge) },
+        text = {
+            Column {
+                Text(
+                    annotation.selectedText ?: "",
+                    color = InkSecondary, fontSize = 13.sp, maxLines = 3,
+                )
+                Spacer(Modifier.height(12.dp))
+                com.pagewise.app.theme.AppTextField(
+                    value = comment, onValueChange = { comment = it },
+                    placeholder = "Add a comment...", singleLine = false,
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "Remove highlight", color = Terracotta, fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                        .clickable { onRemove() }.padding(vertical = 8.dp),
+                )
+            }
+        },
+        confirmButton = {
+            com.pagewise.app.theme.AppPrimaryButton(text = "Save", onClick = { onSave(comment.trim()) })
+        },
+        dismissButton = {
+            androidx.compose.material3.TextButton(onClick = onDismiss) {
+                Text("Cancel", color = InkSecondary)
+            }
+        },
+    )
 }
 
 @Composable
@@ -253,6 +327,8 @@ private fun ReaderToolbar(
     page: Int,
     total: Int,
     bookmarked: Boolean,
+    zoom: Float,
+    onZoom: (Float) -> Unit,
     onToggleBookmark: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -265,6 +341,13 @@ private fun ReaderToolbar(
         }
         Text("My library / $title", color = OnDarkSecondary, fontSize = 13.sp,
             maxLines = 1, modifier = Modifier.weight(1f))
+        IconButton(onClick = { onZoom(0.8f) }) {
+            Text("−", color = OnDarkSecondary, fontSize = 18.sp)
+        }
+        Text("${(zoom * 100).toInt()}%", color = OnDarkSecondary, fontSize = 11.sp)
+        IconButton(onClick = { onZoom(1.25f) }) {
+            Text("+", color = OnDarkSecondary, fontSize = 16.sp)
+        }
         IconButton(onClick = onToggleBookmark) {
             Icon(
                 AppIcons.Star, contentDescription = "Bookmark page",
