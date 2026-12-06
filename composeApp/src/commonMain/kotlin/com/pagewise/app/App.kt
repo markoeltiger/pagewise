@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.pagewise.app.di.appModule
 import com.pagewise.app.di.platformModule
 import com.pagewise.app.library.LibraryScreen
+import com.pagewise.app.notebook.NotebookScreen
 import com.pagewise.app.reader.ReaderScreen
 import com.pagewise.app.navigation.Destination
 import com.pagewise.app.theme.*
@@ -48,7 +49,11 @@ fun App(initialBookId: String? = null) {
                                 openBookId = id
                                 current = Destination.Reader
                             })
-                        current == Destination.Notebook -> Placeholder("Your highlights and notes will live here.")
+                        current == Destination.Notebook ->
+                            NotebookScreen(onOpenBook = { id ->
+                                openBookId = id
+                                current = Destination.Reader
+                            })
                         current == Destination.Settings -> Placeholder("Settings")
                         else -> Placeholder("Open a book to start reading.")
                     }
