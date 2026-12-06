@@ -1,0 +1,29 @@
+package com.pagewise.app.di
+
+import android.content.Context
+import com.pagewise.core.repository.BookRepository
+import com.pagewise.core.repository.ReadingProgressRepository
+import com.pagewise.data.AndroidBookImport
+import com.pagewise.data.RoomBookRepository
+import com.pagewise.data.RoomReadingProgressRepository
+import com.pagewise.database.PagewiseDatabase
+import com.pagewise.database.createDatabase
+import com.pagewise.database.initDatabase
+import org.koin.dsl.module
+
+/** Set by MainActivity before the app composes. */
+object AndroidContextHolder {
+    lateinit var context: Context
+}
+
+fun initPagewiseAndroid(context: Context) {
+    AndroidContextHolder.context = context.applicationContext
+    initDatabase(context)
+}
+
+actual val platformModule = module {
+    single<PagewiseDatabase> { createDatabase() }
+    single<BookRepository> { RoomBookRepository(get()) }
+    single<ReadingProgressRepository> { RoomReadingProgressRepository(get()) }
+    single { AndroidBookImport(AndroidContextHolder.context, get()) }
+}

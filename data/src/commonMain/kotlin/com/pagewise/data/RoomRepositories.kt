@@ -1,0 +1,45 @@
+package com.pagewise.data
+
+import com.pagewise.core.model.Book
+import com.pagewise.core.model.ReadingProgress
+import com.pagewise.core.model.ReadingStatus
+import com.pagewise.core.repository.BookImportInput
+import com.pagewise.core.repository.BookRepository
+import com.pagewise.core.repository.ReadingProgressRepository
+import com.pagewise.database.BookEntity
+import com.pagewise.database.PagewiseDatabase
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.datetime.Clock
+import java.util.UUID
+
+class RoomBookRepository(private val db: PagewiseDatabase) : BookRepository {
+    override fun observeBooks(): Flow<List<Book>> =
+        db.bookDao().observeBooks().map { list -> list.map { it.toDomain() } }
+
+    override suspend fun getBook(id: String): Book? = db.bookDao().getById(id)?.toDomain()
+
+    override suspend fun importBook(input: BookImportInput): Book {
+        input.fileHash?.let { hash -> db.bookDao().getByHash(hash)?.let { return it.toDomain() } }
+        val now = Clock.System.now().toEpochMilliseconds()
+        val entity = BookEntity(
+            id = UUID.randomUUID().toString(),
+            title = input.title, author = input.author, description = input.description,
+            filePath = input.fileId, fileHash = input.fileHash, totalPages = input.totalPages,
+            readingStatus = ReadingStatus.UNREAD.name,
+            createdAtEpochMs = now, updatedAtEpochMs = now,
+        )
+        db.bookDao().upsert(entity)
+        return entity.toDomain()
+    }
+
+    override suspend fun deleteBook(id: String) = db.bookDao().delete(id)
+}
+
+class RoomReadingProgressRepository(private val db: PagewiseDatabase) : ReadingProgressRepository {
+    override suspend fun saveProgress(progress: ReadingProgress) =
+        db.readingProgressDao().upsert(progress.toEntity())
+
+    override suspend fun getProgress(bookId: String, deviceId: String): ReadingProgress? =
+        db.readingProgressDao().get(bookId, deviceId)?.toDomain()
+}

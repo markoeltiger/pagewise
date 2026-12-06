@@ -1,0 +1,17 @@
+package com.pagewise.app.di
+
+import com.pagewise.core.repository.BookRepository
+import com.pagewise.core.repository.ReadingProgressRepository
+import com.pagewise.data.DesktopBookImport
+import com.pagewise.data.RoomBookRepository
+import com.pagewise.data.RoomReadingProgressRepository
+import com.pagewise.database.PagewiseDatabase
+import com.pagewise.database.createDatabase
+import org.koin.dsl.module
+
+actual val platformModule = module {
+    single<PagewiseDatabase> { createDatabase() }
+    single<BookRepository> { RoomBookRepository(get()) }
+    single<ReadingProgressRepository> { RoomReadingProgressRepository(get()) }
+    single { DesktopBookImport(get()) }
+}

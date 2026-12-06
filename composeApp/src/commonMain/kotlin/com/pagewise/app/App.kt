@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.pagewise.app.di.appModule
+import com.pagewise.app.di.platformModule
 import com.pagewise.app.library.LibraryScreen
 import com.pagewise.app.navigation.Destination
 import com.pagewise.app.theme.*
@@ -26,7 +27,7 @@ import org.koin.compose.KoinApplication
  */
 @Composable
 fun App() {
-    KoinApplication(application = { modules(appModule) }) {
+    KoinApplication(application = { modules(appModule, platformModule) }) {
         PagewiseTheme {
             var current by remember { mutableStateOf(Destination.Library) }
             Row(Modifier.fillMaxSize()) {

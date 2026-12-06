@@ -15,7 +15,9 @@ kotlinx-serialization = "1.9.0"
 kotlinx-datetime = "0.7.1"
 koin = "4.1.0"
 androidx-activity = "1.10.1"
-# room = "TODO-verify"        # M2 (PW-013): Room KMP for Android + JVM
+room = "2.8.5"
+ksp = "2.3.15"
+androidx-sqlite = "2.7.1"
 # ktor = "TODO-verify"        # M5 (PW-032+): networking
 # supabase-kt = "TODO-verify" # M5 (PW-032+): Supabase client
 # pdfbox = "TODO-verify"      # M3 (PW-018+): desktop PDF adapter
@@ -28,6 +30,9 @@ koin-core = { group = "io.insert-koin", name = "koin-core", version.ref = "koin"
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "androidx-activity" }
 koin-compose = { group = "io.insert-koin", name = "koin-compose", version.ref = "koin" }
 kotlin-test = { group = "org.jetbrains.kotlin", name = "kotlin-test", version.ref = "kotlin" }
+room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
+room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
+sqlite-bundled = { group = "androidx.sqlite", name = "sqlite-bundled", version.ref = "androidx-sqlite" }
 
 [plugins]
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
@@ -36,4 +41,6 @@ android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "compose-multiplatform" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+room = { id = "androidx.room", version.ref = "room" }
 

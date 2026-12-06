@@ -10,6 +10,8 @@ data class BookImportInput(
     val author: String?,
     val description: String?,
     val fileId: String,
+    val fileHash: String? = null,
+    val totalPages: Int? = null,
 )
 
 interface BookRepository {

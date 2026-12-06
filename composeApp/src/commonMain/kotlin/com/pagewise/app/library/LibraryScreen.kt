@@ -2,137 +2,102 @@ package com.pagewise.app.library
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
-import com.pagewise.app.ui.AppIcons
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.pagewise.core.model.Book
+import com.pagewise.core.usecase.GetLibrary
 import com.pagewise.app.theme.*
+import org.koin.compose.koinInject
+import kotlin.math.abs
 
-/** PW-015 library screen, matched to Mark's reference design. Sample data until PW-014. */
+/**
+ * PW-015 library screen on real data (Room via GetLibrary). Layout follows Mark's
+ * reference: rail on the left, ivory canvas, book grid with covers and progress.
+ * "Continue reading" and genre chips return once reading sessions and collections
+ * exist (M3/PW-016). Sample data is gone.
+ */
 @Composable
 fun LibraryScreen() {
-    var selectedGenre by remember { mutableStateOf("Fiction") }
+    val getLibrary = koinInject<GetLibrary>()
+    val books by getLibrary().collectAsState(initial = emptyList())
+    var message by remember { mutableStateOf<String?>(null) }
+    val launchImport = rememberPdfImport { title -> message = "Imported \"$title\"" }
+
     Column(Modifier.fillMaxSize().background(Ivory).padding(horizontal = 28.dp, vertical = 20.dp)) {
-        ContinueReadingCard()
-        Spacer(Modifier.height(22.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Library", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink)
             Spacer(Modifier.weight(1f))
-            Icon(AppIcons.BulletList, contentDescription = "Sort by", tint = InkSecondary)
-            Spacer(Modifier.width(4.dp))
-            Text("Sort by", fontSize = 13.sp, color = InkSecondary)
-            Spacer(Modifier.width(16.dp))
-            Icon(AppIcons.ChevronDown, contentDescription = "Filter", tint = InkSecondary)
+            Button(
+                onClick = launchImport,
+                colors = ButtonDefaults.buttonColors(containerColor = TerracottaBright),
+                shape = RoundedCornerShape(10.dp),
+            ) { Text("Import PDF") }
         }
-        Spacer(Modifier.height(12.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(genres) { genre ->
-                val selected = genre == selectedGenre
-                Surface(
-                    onClick = { selectedGenre = genre },
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (selected) TerracottaBright else Color.Transparent,
-                ) {
-                    Text(
-                        genre,
-                        Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
-                        fontSize = 13.sp,
-                        color = if (selected) OnDark else InkSecondary,
-                    )
-                }
-            }
+        message?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, fontSize = 12.sp, color = InkSecondary)
         }
         Spacer(Modifier.height(16.dp))
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 150.dp),
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            items(libraryBooks.filter { selectedGenre == "Fiction" || it.genre == selectedGenre }.ifEmpty { libraryBooks }) {
-                BookCard(it)
+        if (books.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    "Your library is empty.\nImport a PDF to get started.",
+                    color = InkSecondary, fontSize = 15.sp, lineHeight = 22.sp,
+                )
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 150.dp),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                items(books, key = { it.id }) { book -> BookCard(book) }
             }
         }
     }
 }
 
 @Composable
-private fun ContinueReadingCard() {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(CarouselDark).padding(20.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Continue reading", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = OnDark)
-            Spacer(Modifier.weight(1f))
-            Icon(AppIcons.ChevronRight, contentDescription = "More", tint = OnDarkSecondary)
-        }
-        Spacer(Modifier.height(14.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            items(continueReading) { book ->
-                Row(Modifier.width(190.dp)) {
-                    Cover(book, width = 54.dp, height = 80.dp)
-                    Spacer(Modifier.width(10.dp))
-                    Column {
-                        Text(book.title, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = OnDark,
-                            maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(book.author, fontSize = 11.sp, color = OnDarkSecondary, maxLines = 1)
-                        Spacer(Modifier.height(8.dp))
-                        ProgressBar(book.progressPercent / 100f, dark = true)
-                        Spacer(Modifier.height(3.dp))
-                        Text("${book.progressPercent}% · ${book.pagesLeft} pages left", fontSize = 10.sp, color = OnDarkSecondary)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun BookCard(book: SampleBook) {
+private fun BookCard(book: Book) {
     Column {
-        Cover(book, width = 110.dp, height = 160.dp)
+        Cover(book)
         Spacer(Modifier.height(8.dp))
         Text(book.title, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Ink,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(book.author, fontSize = 11.sp, color = InkSecondary, maxLines = 1)
+        Text(book.author ?: "", fontSize = 11.sp, color = InkSecondary, maxLines = 1)
         Spacer(Modifier.height(4.dp))
-        ProgressBar(book.progressPercent / 100f, dark = false)
-        Spacer(Modifier.height(2.dp))
-        Text("${book.progressPercent}% · ${book.pagesLeft} pages left", fontSize = 10.sp, color = InkSecondary)
-    }
-}
-
-@Composable
-private fun Cover(book: SampleBook, width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp) {
-    Box(
-        Modifier.width(width).height(height).clip(RoundedCornerShape(6.dp)).background(book.cover),
-        contentAlignment = Alignment.Center,
-    ) {
         Text(
-            book.title.take(1),
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            color = OnDark.copy(alpha = 0.85f),
+            book.totalPages?.let { "$it pages" } ?: "",
+            fontSize = 10.sp, color = InkSecondary,
         )
     }
 }
 
+/** Placeholder cover until cover extraction lands with the PDF engine (PW-018+). */
 @Composable
-private fun ProgressBar(fraction: Float, dark: Boolean) {
-    Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp))
-        .background(if (dark) OnDark.copy(alpha = 0.15f) else Ink.copy(alpha = 0.10f))) {
-        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).fillMaxHeight()
-            .clip(RoundedCornerShape(2.dp)).background(TerracottaBright))
+private fun Cover(book: Book) {
+    val palette = listOf(
+        Color(0xFF3E5C43), Color(0xFFE8A13C), Color(0xFF8FA98F), Color(0xFF1B1B22),
+        Color(0xFFB4552D), Color(0xFF9FD4D9), Color(0xFFD97B29), Color(0xFFEDE48F),
+    )
+    val color = palette[abs(book.title.hashCode()) % palette.size]
+    Box(
+        Modifier.width(110.dp).height(160.dp).clip(RoundedCornerShape(6.dp)).background(color),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(book.title.take(1), fontSize = 20.sp, fontWeight = FontWeight.Bold,
+            color = OnDark.copy(alpha = 0.85f))
     }
 }
