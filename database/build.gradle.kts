@@ -36,6 +36,7 @@ kotlin {
 android {
     namespace = "com.pagewise.database"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
+    compileSdkMinor = 1
     defaultConfig { minSdk = libs.versions.android.minSdk.get().toInt() }
 }
 

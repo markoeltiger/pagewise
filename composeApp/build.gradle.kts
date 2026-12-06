@@ -56,6 +56,7 @@ kotlin {
 android {
     namespace = "com.pagewise.app"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "com.pagewise.app"
