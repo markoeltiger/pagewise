@@ -83,7 +83,10 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg) // macOS first; Msi/Deb later
             packageName = "Pagewise"
-            packageVersion = "0.1.0"
+            // jpackage rejects a leading-zero major version on macOS; the
+            // marketing version stays v0.1.0 (Settings > About), the DMG
+            // metadata carries 1.0.0 until v1 ships.
+            packageVersion = "1.0.0"
         }
     }
 }
