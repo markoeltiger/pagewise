@@ -10,7 +10,7 @@ import com.pagewise.database.BookEntity
 import com.pagewise.database.PagewiseDatabase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import java.util.UUID
 
 class RoomBookRepository(private val db: PagewiseDatabase) : BookRepository {

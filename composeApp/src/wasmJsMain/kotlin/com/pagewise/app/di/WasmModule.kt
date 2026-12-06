@@ -8,7 +8,7 @@ import com.pagewise.core.repository.BookRepository
 import com.pagewise.core.repository.ReadingProgressRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import org.koin.dsl.module
 
 /**
