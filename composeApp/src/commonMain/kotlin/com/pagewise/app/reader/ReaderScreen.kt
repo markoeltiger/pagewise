@@ -202,8 +202,13 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                     items(d.pageCount) { page ->
                         val image = pages[page]
                         if (image != null) {
+                            BoxWithConstraints(
+                                Modifier.fillMaxWidth()
+                                    .horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+                            ) {
+                                val pageWidth = maxWidth * zoom
                             Box(
-                                Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                                Modifier.width(pageWidth).padding(vertical = 8.dp)
                                     .aspectRatio(image.width.toFloat() / image.height.toFloat()),
                             ) {
                                 Image(
@@ -237,6 +242,7 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                                         )
                                     }
                                 }
+                            }
                             }
                         } else {
                             Box(
