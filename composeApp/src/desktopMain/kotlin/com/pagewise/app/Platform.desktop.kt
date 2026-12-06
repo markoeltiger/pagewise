@@ -17,3 +17,8 @@ actual fun deviceId(): String {
 
 actual fun decodeImageBitmap(bytes: ByteArray): ImageBitmap =
     Image.makeFromEncoded(bytes).toComposeImageBitmap()
+
+@androidx.compose.runtime.Composable
+actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {
+    // Desktop navigates back via the reader toolbar button; no system back gesture.
+}

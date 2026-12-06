@@ -18,3 +18,8 @@ actual fun deviceId(): String {
 
 actual fun decodeImageBitmap(bytes: ByteArray): ImageBitmap =
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size).asImageBitmap()
+
+@androidx.compose.runtime.Composable
+actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {
+    androidx.activity.compose.BackHandler(enabled = enabled, onBack = onBack)
+}

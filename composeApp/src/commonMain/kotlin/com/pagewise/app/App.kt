@@ -25,8 +25,7 @@ import org.koin.compose.KoinApplication
 
 /**
  * App shell: dark icon rail + content, matched to Mark's reference design.
- * Library is the only fleshed-out destination so far (PW-015 with sample data);
- * Reader/Notebook/Settings are placeholders until M3/M4.
+ * Destinations: Library, Reader (opened from a book), Notebook, Settings.
  */
 @Composable
 fun App(initialBookId: String? = null) {
@@ -36,6 +35,11 @@ fun App(initialBookId: String? = null) {
                 mutableStateOf(if (initialBookId != null) Destination.Reader else Destination.Library)
             }
             var openBookId by remember { mutableStateOf(initialBookId) }
+            // Android system back: reader -> library, other tabs -> library.
+            PlatformBackHandler(enabled = current != Destination.Library) {
+                current = Destination.Library
+                openBookId = null
+            }
             Row(Modifier.fillMaxSize()) {
                 Rail(current, onNavigate = { current = it })
                 Box(Modifier.fillMaxSize().background(Ivory)) {
