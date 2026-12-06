@@ -3,8 +3,6 @@ package com.pagewise.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -64,10 +62,10 @@ private fun Rail(current: Destination, onNavigate: (Destination) -> Unit) {
         ) { Text("P", color = OnDark, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) }
         Spacer(Modifier.height(26.dp))
         val items: List<Triple<Destination, ImageVector, String>> = listOf(
-            Triple(Destination.Library, Icons.Default.Home, "Library"),
-            Triple(Destination.Reader, Icons.Default.Star, "Reader"),
-            Triple(Destination.Notebook, Icons.Default.Edit, "Notebook"),
-            Triple(Destination.Settings, Icons.Default.Settings, "Settings"),
+            Triple(Destination.Library, AppIcons.Home, "Library"),
+            Triple(Destination.Reader, AppIcons.Star, "Reader"),
+            Triple(Destination.Notebook, AppIcons.Edit, "Notebook"),
+            Triple(Destination.Settings, AppIcons.Tune, "Settings"),
         )
         items.forEach { (dest, icon, label) ->
             IconButton(onClick = { onNavigate(dest) }) {

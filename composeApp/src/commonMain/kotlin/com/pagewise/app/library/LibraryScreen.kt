@@ -8,11 +8,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material3.*
+import com.pagewise.app.ui.AppIcons
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,11 +30,11 @@ fun LibraryScreen() {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Library", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Ink)
             Spacer(Modifier.weight(1f))
-            Icon(Icons.Default.List, contentDescription = "Sort by", tint = InkSecondary)
+            Icon(AppIcons.BulletList, contentDescription = "Sort by", tint = InkSecondary)
             Spacer(Modifier.width(4.dp))
             Text("Sort by", fontSize = 13.sp, color = InkSecondary)
             Spacer(Modifier.width(16.dp))
-            Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Filter", tint = InkSecondary)
+            Icon(AppIcons.ChevronDown, contentDescription = "Filter", tint = InkSecondary)
         }
         Spacer(Modifier.height(12.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -78,7 +75,7 @@ private fun ContinueReadingCard() {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Continue reading", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = OnDark)
             Spacer(Modifier.weight(1f))
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "More", tint = OnDarkSecondary)
+            Icon(AppIcons.ChevronRight, contentDescription = "More", tint = OnDarkSecondary)
         }
         Spacer(Modifier.height(14.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
