@@ -21,6 +21,10 @@ kotlin {
         jvmMain.dependencies {
             implementation(libs.pdfbox)
         }
+        androidMain.dependencies {
+            // Text layer only; rendering stays on the built-in PdfRenderer (ADR-0004).
+            implementation(libs.pdfbox.android)
+        }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }

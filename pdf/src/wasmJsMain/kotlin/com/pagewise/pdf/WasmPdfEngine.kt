@@ -9,6 +9,7 @@ private object UnsupportedPdfDocument : PdfDocument {
     override suspend fun pageSize(pageIndex: Int): PdfPageSize = unsupported()
     override suspend fun renderPagePng(pageIndex: Int, scale: Float): ByteArray = unsupported()
     override suspend fun extractText(pageIndex: Int): String = unsupported()
+    override suspend fun textSpans(pageIndex: Int): List<PdfTextSpan> = unsupported()
     override suspend fun outline(): List<PdfOutlineItem> = unsupported()
     override fun close() {}
 

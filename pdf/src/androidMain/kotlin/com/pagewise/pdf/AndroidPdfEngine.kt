@@ -1,5 +1,6 @@
 package com.pagewise.pdf
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
@@ -11,7 +12,12 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 
 /** Android PDF adapter over the built-in PdfRenderer (PW-018). */
-class AndroidPdfDocument(file: File) : PdfDocument {
+/** Application context for PDFBox's Android port; set by the app at startup. */
+object PdfBoxAndroidHolder {
+    @Volatile var context: Context? = null
+}
+
+class AndroidPdfDocument(private val file: File) : PdfDocument {
     private val fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     private val renderer = PdfRenderer(fd)
     private val mutex = Mutex()
@@ -40,11 +46,81 @@ class AndroidPdfDocument(file: File) : PdfDocument {
             }
         }
 
-    /** Text extraction is not supported by PdfRenderer; PDFBox-based text arrives later. */
-    override suspend fun extractText(pageIndex: Int): String = ""
+    override suspend fun extractText(pageIndex: Int): String = withContext(Dispatchers.IO) {
+        withPdfBox { doc ->
+            val stripper = com.tom_roush.pdfbox.text.PDFTextStripper()
+            stripper.startPage = pageIndex + 1
+            stripper.endPage = pageIndex + 1
+            stripper.getText(doc)
+        }
+    }
+
+    override suspend fun textSpans(pageIndex: Int): List<PdfTextSpan> = withContext(Dispatchers.IO) {
+        withPdfBox { doc ->
+            val page = doc.getPage(pageIndex)
+            val pageWidth = page.mediaBox.width
+            val pageHeight = page.mediaBox.height
+            val stripper = object : com.tom_roush.pdfbox.text.PDFTextStripper() {
+                val lines = mutableListOf<PdfTextSpan>()
+                private var current = StringBuilder()
+                private var minX = 0f; private var minY = 0f; private var maxX = 0f; private var maxY = 0f
+                private var hasContent = false
+                private var lastY = Float.NaN
+
+                private fun flush() {
+                    if (!hasContent) return
+                    val text = current.toString().trim()
+                    if (text.isNotEmpty()) {
+                        lines += PdfTextSpan(
+                            text,
+                            PageRect(
+                                left = minX / pageWidth, top = minY / pageHeight,
+                                right = maxX / pageWidth, bottom = maxY / pageHeight,
+                            ),
+                        )
+                    }
+                    current = StringBuilder(); hasContent = false
+                }
+
+                override fun processTextPosition(text: com.tom_roush.pdfbox.text.TextPosition) {
+                    val y = text.yDirAdj
+                    if (hasContent && (lastY.isNaN() || kotlin.math.abs(y - lastY) > text.heightDir * 0.5f)) {
+                        flush()
+                    }
+                    if (!hasContent) {
+                        minX = text.xDirAdj; minY = y - text.heightDir
+                        maxX = text.xDirAdj + text.widthDirAdj; maxY = y
+                        hasContent = true
+                    } else {
+                        minX = minOf(minX, text.xDirAdj); minY = minOf(minY, y - text.heightDir)
+                        maxX = maxOf(maxX, text.xDirAdj + text.widthDirAdj); maxY = maxOf(maxY, y)
+                    }
+                    current.append(text.unicode)
+                    lastY = y
+                }
+
+                override fun endPage(page: com.tom_roush.pdfbox.pdmodel.PDPage?) {
+                    flush()
+                    super.endPage(page)
+                }
+            }
+            stripper.sortByPosition = true
+            stripper.startPage = pageIndex + 1
+            stripper.endPage = pageIndex + 1
+            stripper.getText(doc)
+            stripper.lines
+        }
+    }
 
     /** PdfRenderer exposes no outline API; chapters stay desktop-only for now. */
     override suspend fun outline(): List<PdfOutlineItem> = emptyList()
+
+    private fun <T> withPdfBox(block: (com.tom_roush.pdfbox.pdmodel.PDDocument) -> T): T {
+        val context = PdfBoxAndroidHolder.context
+            ?: error("PdfBoxAndroidHolder.context not set; initialize it at app startup.")
+        com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(context)
+        return com.tom_roush.pdfbox.pdmodel.PDDocument.load(file).use(block)
+    }
 
     override fun close() {
         renderer.close()

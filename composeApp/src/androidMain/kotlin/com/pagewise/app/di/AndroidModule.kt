@@ -23,6 +23,7 @@ object AndroidContextHolder {
 fun initPagewiseAndroid(context: Context) {
     AndroidContextHolder.context = context.applicationContext
     initDatabase(context)
+    com.pagewise.pdf.PdfBoxAndroidHolder.context = context.applicationContext
 }
 
 actual val platformModule = module {
