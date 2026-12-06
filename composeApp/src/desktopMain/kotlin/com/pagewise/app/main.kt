@@ -16,7 +16,7 @@ import kotlinx.coroutines.runBlocking
  */
 fun main() {
     var openBookId: String? = null
-    System.getProperty("pagewise.seedPdf")?.let { path ->
+    (System.getProperty("pagewise.seedPdf") ?: System.getenv("PAGEWISE_SEED_PDF"))?.let { path ->
         runBlocking {
             val db = createDatabase()
             try {
