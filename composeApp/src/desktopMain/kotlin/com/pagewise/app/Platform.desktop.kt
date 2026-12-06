@@ -1,7 +1,7 @@
 package com.pagewise.app
 
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import org.jetbrains.skia.Image
 import java.io.File
 import java.util.UUID
@@ -16,4 +16,4 @@ actual fun deviceId(): String {
 }
 
 actual fun decodeImageBitmap(bytes: ByteArray): ImageBitmap =
-    Image.makeFromEncoded(bytes).toImageBitmap()
+    Image.makeFromEncoded(bytes).toComposeImageBitmap()
