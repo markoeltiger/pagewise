@@ -1,5 +1,10 @@
 package com.pagewise.app.di
 
+import com.pagewise.app.idb.IdbStore
+import com.pagewise.app.idb.idbGet
+import com.pagewise.app.idb.idbJson
+import com.pagewise.app.idb.idbPut
+import com.pagewise.app.newId
 import com.pagewise.core.model.Annotation
 import com.pagewise.core.model.Book
 import com.pagewise.core.model.Bookmark
@@ -14,112 +19,132 @@ import com.pagewise.core.repository.CollectionRepository
 import com.pagewise.core.repository.BookRepository
 import com.pagewise.core.repository.NoteRepository
 import com.pagewise.core.repository.ReadingProgressRepository
+import kotlin.js.JsAny
+import kotlin.js.Promise
+import kotlinx.coroutines.await
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlin.time.Clock
 import org.koin.dsl.module
 
 /**
- * In-memory repositories so the web app runs until the IndexedDB adapter lands
- * (PW-013 web part, PW-011 gate). Data is lost on reload; that is expected for now.
+ * IndexedDB-backed repositories (PW-013 web part). Entities are stored as JSON
+ * strings per object store through the pagewise-idb.js bridge; PDF bytes live
+ * in the "files" store keyed by SHA-256, written by the browser import picker.
  */
-class InMemoryBookRepository : BookRepository {
-    private val books = MutableStateFlow<List<Book>>(emptyList())
-    override fun observeBooks(): Flow<List<Book>> = books
-    override suspend fun getBook(id: String): Book? = books.value.firstOrNull { it.id == id }
-    override suspend fun updateBook(book: Book) {
-        books.value = books.value.map { if (it.id == book.id) book else it }
-    }
 
+class IdbBookRepository : BookRepository {
+    private val store = IdbStore("books", Book.serializer()) { it.id }
+    override fun observeBooks(): Flow<List<Book>> =
+        store.observeAll().map { list -> list.sortedByDescending { it.updatedAt } }
+    override suspend fun getBook(id: String): Book? = store.get(id)
     override suspend fun importBook(input: BookImportInput): Book {
         val now = Clock.System.now()
         val book = Book(
-            id = "local-" + (books.value.size + 1), title = input.title, author = input.author,
+            id = newId("book"), title = input.title, author = input.author,
             description = input.description, fileId = input.fileId, coverId = null,
             totalPages = input.totalPages, readingStatus = ReadingStatus.UNREAD,
             createdAt = now, updatedAt = now,
         )
-        books.value = books.value + book
+        store.put(book)
         return book
     }
-    override suspend fun deleteBook(id: String) {
-        books.value = books.value.filterNot { it.id == id }
-    }
+    override suspend fun updateBook(book: Book) =
+        store.put(book.copy(updatedAt = Clock.System.now()))
+    override suspend fun deleteBook(id: String) = store.remove(id)
 }
 
-class InMemoryProgressRepository : ReadingProgressRepository {
-    private val store = mutableMapOf<Pair<String, String>, ReadingProgress>()
-    override suspend fun saveProgress(progress: ReadingProgress) {
-        store[progress.bookId to progress.deviceId] = progress
+class IdbProgressRepository : ReadingProgressRepository {
+    private val store = IdbStore("progress", ReadingProgress.serializer()) {
+        "${it.bookId}:${it.deviceId}"
     }
+    override suspend fun saveProgress(progress: ReadingProgress) = store.put(progress)
     override suspend fun getProgress(bookId: String, deviceId: String): ReadingProgress? =
-        store[bookId to deviceId]
+        store.get("$bookId:$deviceId")
 }
 
-class InMemoryAnnotationRepository : AnnotationRepository {
-    private val items = MutableStateFlow<List<Annotation>>(emptyList())
+class IdbAnnotationRepository : AnnotationRepository {
+    private val store = IdbStore("annotations", Annotation.serializer()) { it.id }
     override fun observeAnnotations(bookId: String): Flow<List<Annotation>> =
-        MutableStateFlow(items.value.filter { it.bookId == bookId })
-    override fun observeAll(): Flow<List<Annotation>> = items
-    override suspend fun create(annotation: Annotation) { items.value = items.value + annotation }
-    override suspend fun update(annotation: Annotation) {
-        items.value = items.value.map { if (it.id == annotation.id) annotation else it }
-    }
-    override suspend fun delete(id: String) { items.value = items.value.filterNot { it.id == id } }
+        store.observeAll().map { list -> list.filter { it.bookId == bookId } }
+    override fun observeAll(): Flow<List<Annotation>> = store.observeAll()
+    override suspend fun create(annotation: Annotation) = store.put(annotation)
+    override suspend fun update(annotation: Annotation) =
+        store.put(annotation.copy(updatedAt = Clock.System.now()))
+    override suspend fun delete(id: String) = store.remove(id)
 }
 
-class InMemoryNoteRepository : NoteRepository {
-    private val items = MutableStateFlow<List<Note>>(emptyList())
+class IdbNoteRepository : NoteRepository {
+    private val store = IdbStore("notes", Note.serializer()) { it.id }
     override fun observeNotes(bookId: String): Flow<List<Note>> =
-        MutableStateFlow(items.value.filter { it.bookId == bookId })
-    override suspend fun upsert(note: Note) {
-        items.value = items.value.filterNot { it.id == note.id } + note
-    }
-    override suspend fun delete(id: String) { items.value = items.value.filterNot { it.id == id } }
+        store.observeAll().map { list -> list.filter { it.bookId == bookId } }
+    override suspend fun upsert(note: Note) = store.put(note)
+    override suspend fun delete(id: String) = store.remove(id)
 }
 
-class InMemoryBookmarkRepository : BookmarkRepository {
-    private val items = MutableStateFlow<List<Bookmark>>(emptyList())
+class IdbBookmarkRepository : BookmarkRepository {
+    private val store = IdbStore("bookmarks", Bookmark.serializer()) { it.id }
     override fun observeBookmarks(bookId: String): Flow<List<Bookmark>> =
-        MutableStateFlow(items.value.filter { it.bookId == bookId })
-    override suspend fun add(bookmark: Bookmark) {
-        items.value = items.value.filterNot { it.id == bookmark.id } + bookmark
-    }
-    override suspend fun delete(id: String) { items.value = items.value.filterNot { it.id == id } }
+        store.observeAll().map { list -> list.filter { it.bookId == bookId } }
+    override suspend fun add(bookmark: Bookmark) = store.put(bookmark)
+    override suspend fun delete(id: String) = store.remove(id)
     override suspend fun getForPage(bookId: String, pageIndex: Int): Bookmark? =
-        items.value.firstOrNull { it.bookId == bookId && it.pageIndex == pageIndex }
+        store.all().firstOrNull { it.bookId == bookId && it.pageIndex == pageIndex }
 }
 
-class InMemoryCollectionRepository : CollectionRepository {
-    private val collections = MutableStateFlow<List<Collection>>(emptyList())
-    private val links = MutableStateFlow<Map<String, Set<String>>>(emptyMap())
-    override fun observeCollections(): Flow<List<Collection>> = collections
-    override fun observeCollectionBookIds(collectionId: String): Flow<List<String>> =
-        MutableStateFlow(links.value[collectionId]?.toList() ?: emptyList())
+class IdbCollectionRepository : CollectionRepository {
+    private val cols = IdbStore("collections", Collection.serializer()) { it.id }
+    private val linkChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val linksSerializer = ListSerializer(String.serializer())
+
+    override fun observeCollections(): Flow<List<Collection>> = cols.observeAll()
+
+    override fun observeCollectionBookIds(collectionId: String): Flow<List<String>> = flow {
+        emit(loadLinks(collectionId))
+        linkChanges.collect { emit(loadLinks(collectionId)) }
+    }
+
+    private suspend fun loadLinks(collectionId: String): List<String> =
+        (idbGet("links", collectionId).await() as? String)
+            ?.let { runCatching { idbJson.decodeFromString(linksSerializer, it) }.getOrNull() }
+            ?: emptyList()
+
+    private suspend fun saveLinks(collectionId: String, bookIds: List<String>) {
+        idbPut("links", collectionId, idbJson.encodeToString(linksSerializer, bookIds)).await()
+        linkChanges.tryEmit(Unit)
+    }
+
     override suspend fun createCollection(name: String): Collection {
         val now = Clock.System.now()
-        val c = Collection(id = "col-" + (collections.value.size + 1), name = name.trim(),
-            createdAt = now, updatedAt = now)
-        collections.value = collections.value + c
+        val c = Collection(id = newId("col"), name = name.trim(), createdAt = now, updatedAt = now)
+        cols.put(c)
         return c
     }
+
     override suspend fun addBook(collectionId: String, bookId: String) {
-        links.value = links.value + (collectionId to ((links.value[collectionId] ?: emptySet()) + bookId))
+        val current = loadLinks(collectionId)
+        if (bookId !in current) saveLinks(collectionId, current + bookId)
     }
+
     override suspend fun removeBook(collectionId: String, bookId: String) {
-        links.value = links.value + (collectionId to ((links.value[collectionId] ?: emptySet()) - bookId))
+        saveLinks(collectionId, loadLinks(collectionId) - bookId)
     }
+
     override suspend fun deleteCollection(id: String) {
-        collections.value = collections.value.filterNot { it.id == id }
-        links.value = links.value - id
+        cols.remove(id)
+        saveLinks(id, emptyList())
     }
 }
 
 actual val platformModule = module {
-    single<BookRepository> { InMemoryBookRepository() }
-    single<ReadingProgressRepository> { InMemoryProgressRepository() }
-    single<AnnotationRepository> { InMemoryAnnotationRepository() }
-    single<NoteRepository> { InMemoryNoteRepository() }
-    single<BookmarkRepository> { InMemoryBookmarkRepository() }
-    single<CollectionRepository> { InMemoryCollectionRepository() }
+    single<BookRepository> { IdbBookRepository() }
+    single<ReadingProgressRepository> { IdbProgressRepository() }
+    single<AnnotationRepository> { IdbAnnotationRepository() }
+    single<NoteRepository> { IdbNoteRepository() }
+    single<BookmarkRepository> { IdbBookmarkRepository() }
+    single<CollectionRepository> { IdbCollectionRepository() }
 }
