@@ -38,7 +38,11 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - name: Build Mac DMG
-        run: ./gradlew :composeApp:packageDistributionForCurrentOS
+        run: |
+          ./gradlew :composeApp:packageDistributionForCurrentOS || {
+            cat composeApp/build/compose/logs/createDistributableImpl/jpackage-*-err.txt 2>/dev/null || true
+            exit 1
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: pagewise-mac-dmg
