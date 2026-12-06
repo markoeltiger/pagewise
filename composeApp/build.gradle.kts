@@ -39,6 +39,7 @@ kotlin {
             dependencies {
                 implementation(project(":data"))
                 implementation(project(":database"))
+                implementation(project(":pdf"))
                 implementation(compose.desktop.currentOs)
             }
         }
@@ -47,6 +48,7 @@ kotlin {
             implementation(libs.androidx.activity.compose)
             implementation(project(":data"))
             implementation(project(":database"))
+            implementation(project(":pdf"))
         }
     }
 }

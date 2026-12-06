@@ -4,14 +4,9 @@ import com.pagewise.core.model.PageRect
 
 sealed interface PdfSource {
     data class LocalFile(val path: String) : PdfSource
-    data class Bytes(val bytes: ByteArray, val displayName: String) : PdfSource
 }
 
-interface PdfPage {
-    val pageIndex: Int
-    val width: Float
-    val height: Float
-}
+data class PdfPageSize(val width: Float, val height: Float)
 
 data class PdfSearchResult(
     val pageIndex: Int,
@@ -19,21 +14,24 @@ data class PdfSearchResult(
     val snippet: String,
 )
 
-interface PdfDocument {
-    val pageCount: Int
-    suspend fun renderPage(pageIndex: Int, scale: Float): PdfPage
-    suspend fun extractText(pageIndex: Int): String
-    suspend fun search(query: String): List<PdfSearchResult>
-}
+data class PdfOutlineItem(val title: String, val pageIndex: Int, val depth: Int)
 
 /**
- * Common PDF contract (TDD section 7, ADR-0004). Platform adapters:
- *  - Android: PdfRenderer
- *  - Desktop: PDFBox or native PDFKit adapter
- *  - Web: PDF.js
- * Rendering must support caching, cancellation, incremental page loading and memory
- * limits. The engine preserves original documents; annotation persistence is Pagewise's.
+ * Common PDF contract (TDD section 7, ADR-0004). Pages render to PNG bytes so all
+ * platforms can decode them in UI code. Adapters: desktop = PDFBox, android =
+ * PdfRenderer, web = PDF.js (later, behind the PW-011 gate).
  */
+interface PdfDocument {
+    val pageCount: Int
+    suspend fun pageSize(pageIndex: Int): PdfPageSize
+    suspend fun renderPagePng(pageIndex: Int, scale: Float): ByteArray
+    suspend fun extractText(pageIndex: Int): String
+    suspend fun outline(): List<PdfOutlineItem>
+    fun close()
+}
+
 interface PdfEngine {
     suspend fun open(source: PdfSource): PdfDocument
 }
+
+expect fun platformPdfEngine(): PdfEngine

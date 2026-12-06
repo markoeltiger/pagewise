@@ -1,0 +1,229 @@
+package com.pagewise.app.reader
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.pagewise.app.decodeImageBitmap
+import com.pagewise.app.deviceId
+import com.pagewise.app.theme.*
+import com.pagewise.app.ui.AppIcons
+import com.pagewise.core.model.Book
+import com.pagewise.core.model.ReadingProgress
+import com.pagewise.core.repository.BookRepository
+import com.pagewise.core.repository.ReadingProgressRepository
+import com.pagewise.pdf.PdfDocument
+import com.pagewise.pdf.PdfOutlineItem
+import com.pagewise.pdf.PdfSource
+import com.pagewise.pdf.platformPdfEngine
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.datetime.Clock
+import org.koin.compose.koinInject
+
+/**
+ * Reader (PW-019/020 groundwork) matched to Mark's reference: dark toolbar with the
+ * page counter pill, breadcrumb, optional contents sidebar, page jump list, and
+ * per-device progress save/restore (ADR-0006).
+ */
+@Composable
+fun ReaderScreen(bookId: String, onClose: () -> Unit) {
+    val books = koinInject<BookRepository>()
+    val progress = koinInject<ReadingProgressRepository>()
+    val scope = rememberCoroutineScope()
+
+    var book by remember { mutableStateOf<Book?>(null) }
+    var doc by remember { mutableStateOf<PdfDocument?>(null) }
+    var outline by remember { mutableStateOf<List<PdfOutlineItem>>(emptyList()) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val listState = rememberLazyListState()
+    val pages = remember { mutableStateMapOf<Int, ImageBitmap>() }
+    var restored by remember { mutableStateOf(false) }
+
+    LaunchedEffect(bookId) {
+        try {
+            val b = books.getBook(bookId) ?: run { error = "Book not found"; return@LaunchedEffect }
+            book = b
+            val opened = withContext(Dispatchers.Default) {
+                platformPdfEngine().open(PdfSource.LocalFile(b.fileId))
+            }
+            doc = opened
+            outline = runCatching { opened.outline() }.getOrDefault(emptyList())
+            val saved = progress.getProgress(bookId, deviceId())
+            restored = true
+            if (saved != null) listState.scrollToItem(saved.pageIndex.coerceIn(0, opened.pageCount - 1))
+        } catch (t: Throwable) {
+            error = t.message ?: "Could not open PDF"
+        }
+    }
+    DisposableEffect(bookId) { onDispose { runCatching { doc?.close() } } }
+
+    val d = doc
+    if (error != null) {
+        Box(Modifier.fillMaxSize().background(Ivory), contentAlignment = Alignment.Center) {
+            Text(error!!, color = Ink)
+        }
+        return
+    }
+    if (d == null || book == null || !restored) {
+        Box(Modifier.fillMaxSize().background(Ivory), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = TerracottaBright)
+        }
+        return
+    }
+
+    val currentPage = remember {
+        derivedStateOf { listState.firstVisibleItemIndex.coerceIn(0, d.pageCount - 1) }
+    }
+
+    // Save per-device progress when the visible page changes.
+    LaunchedEffect(currentPage.value) {
+        if (!restored) return@LaunchedEffect
+        progress.saveProgress(
+            ReadingProgress(
+                bookId = bookId, deviceId = deviceId(), pageIndex = currentPage.value,
+                scrollOffset = 0f, zoomScale = 1f, updatedAt = Clock.System.now(),
+            )
+        )
+    }
+
+    // Render the pages around the viewport.
+    LaunchedEffect(currentPage.value, d) {
+        for (page in (currentPage.value - 1)..(currentPage.value + 2)) {
+            if (page in 0 until d.pageCount && !pages.containsKey(page)) {
+                val png = withContext(Dispatchers.Default) { d.renderPagePng(page, 1.5f) }
+                pages[page] = decodeImageBitmap(png)
+            }
+        }
+    }
+
+    Column(Modifier.fillMaxSize().background(Ivory)) {
+        ReaderToolbar(book!!.title, currentPage.value, d.pageCount, onClose)
+        Row(Modifier.fillMaxSize()) {
+            if (outline.isNotEmpty()) {
+                ContentsSidebar(outline, currentPage.value) { page ->
+                    scope.launch { listState.scrollToItem(page.coerceIn(0, d.pageCount - 1)) }
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    items(d.pageCount) { page ->
+                        val image = pages[page]
+                        if (image != null) {
+                            Image(
+                                bitmap = image, contentDescription = "Page ${page + 1}",
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                                contentScale = ContentScale.FillWidth,
+                            )
+                        } else {
+                            Box(
+                                Modifier.fillMaxWidth().height(800.dp).padding(vertical = 8.dp)
+                                    .clip(RoundedCornerShape(4.dp)).background(Ink.copy(alpha = 0.06f)),
+                                contentAlignment = Alignment.Center,
+                            ) { CircularProgressIndicator(color = TerracottaBright) }
+                        }
+                    }
+                }
+                PageJumpList(
+                    current = currentPage.value, total = d.pageCount,
+                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
+                ) { page -> scope.launch { listState.scrollToItem(page) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReaderToolbar(title: String, page: Int, total: Int, onClose: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(52.dp).background(RailDark).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onClose) {
+            Text("←", color = OnDark, fontSize = 18.sp)
+        }
+        Text("My library / $title", color = OnDarkSecondary, fontSize = 13.sp,
+            maxLines = 1, modifier = Modifier.weight(1f))
+        Box(
+            Modifier.clip(RoundedCornerShape(16.dp))
+                .background(RailDark)
+                .padding(horizontal = 12.dp, vertical = 5.dp),
+        ) {
+            Text("${page + 1} / $total", color = TerracottaBright, fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun ContentsSidebar(outline: List<PdfOutlineItem>, currentPage: Int, onJump: (Int) -> Unit) {
+    Column(
+        Modifier.width(220.dp).fillMaxHeight().background(RailDark).padding(14.dp),
+    ) {
+        Text("Contents", color = OnDark, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+        Spacer(Modifier.height(10.dp))
+        LazyColumn {
+            items(outline.size) { i ->
+                val item = outline[i]
+                val active = item.pageIndex <= currentPage &&
+                    (i == outline.lastIndex || outline[i + 1].pageIndex > currentPage)
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                        .clickable { onJump(item.pageIndex) }.padding(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        item.title,
+                        color = if (active) TerracottaBright else OnDark,
+                        fontSize = 13.sp, maxLines = 1,
+                        modifier = Modifier.weight(1f).padding(start = (item.depth * 10).dp),
+                    )
+                    Text("${item.pageIndex + 1}", color = OnDarkSecondary, fontSize = 11.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PageJumpList(current: Int, total: Int, modifier: Modifier = Modifier, onJump: (Int) -> Unit) {
+    val window = ((current - 3)..(current + 3)).filter { it in 0 until total }
+    Column(
+        modifier.clip(RoundedCornerShape(14.dp)).background(CarouselDark).padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        window.forEach { page ->
+            val active = page == current
+            Box(
+                Modifier.clip(RoundedCornerShape(10.dp))
+                    .background(if (active) TerracottaBright else androidx.compose.ui.graphics.Color.Transparent)
+                    .clickable { onJump(page) }
+                    .padding(horizontal = 14.dp, vertical = 5.dp),
+            ) {
+                Text("${page + 1}", color = OnDark, fontSize = 12.sp)
+            }
+        }
+    }
+}

@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.pagewise.app.di.appModule
 import com.pagewise.app.di.platformModule
 import com.pagewise.app.library.LibraryScreen
+import com.pagewise.app.reader.ReaderScreen
 import com.pagewise.app.navigation.Destination
 import com.pagewise.app.theme.*
 import com.pagewise.app.ui.AppIcons
@@ -30,14 +31,24 @@ fun App() {
     KoinApplication(application = { modules(appModule, platformModule) }) {
         PagewiseTheme {
             var current by remember { mutableStateOf(Destination.Library) }
+            var openBookId by remember { mutableStateOf<String?>(null) }
             Row(Modifier.fillMaxSize()) {
                 Rail(current, onNavigate = { current = it })
                 Box(Modifier.fillMaxSize().background(Ivory)) {
-                    when (current) {
-                        Destination.Library -> LibraryScreen()
-                        Destination.Reader -> Placeholder("Open a book to start reading.")
-                        Destination.Notebook -> Placeholder("Your highlights and notes will live here.")
-                        Destination.Settings -> Placeholder("Settings")
+                    when {
+                        current == Destination.Reader && openBookId != null ->
+                            ReaderScreen(openBookId!!, onClose = {
+                                current = Destination.Library
+                                openBookId = null
+                            })
+                        current == Destination.Library ->
+                            LibraryScreen(onOpenBook = { id ->
+                                openBookId = id
+                                current = Destination.Reader
+                            })
+                        current == Destination.Notebook -> Placeholder("Your highlights and notes will live here.")
+                        current == Destination.Settings -> Placeholder("Settings")
+                        else -> Placeholder("Open a book to start reading.")
                     }
                 }
             }

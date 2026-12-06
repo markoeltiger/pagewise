@@ -1,6 +1,7 @@
 package com.pagewise.app.library
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -29,7 +30,7 @@ import kotlin.math.abs
  * exist (M3/PW-016). Sample data is gone.
  */
 @Composable
-fun LibraryScreen() {
+fun LibraryScreen(onOpenBook: (String) -> Unit) {
     val getLibrary = koinInject<GetLibrary>()
     val books by getLibrary().collectAsState(initial = emptyList())
     var message by remember { mutableStateOf<String?>(null) }
@@ -63,15 +64,15 @@ fun LibraryScreen() {
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                items(books, key = { it.id }) { book -> BookCard(book) }
+                items(books, key = { it.id }) { book -> BookCard(book, onOpenBook) }
             }
         }
     }
 }
 
 @Composable
-private fun BookCard(book: Book) {
-    Column {
+private fun BookCard(book: Book, onOpenBook: (String) -> Unit) {
+    Column(Modifier.clip(RoundedCornerShape(8.dp)).clickable { onOpenBook(book.id) }) {
         Cover(book)
         Spacer(Modifier.height(8.dp))
         Text(book.title, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = Ink,
