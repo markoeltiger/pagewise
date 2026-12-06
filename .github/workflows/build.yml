@@ -36,8 +36,9 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb scrot
       - name: Build desktop app
         run: ./gradlew :composeApp:createDistributable
-      - name: Download a sample PDF
-        run: curl -fsSL https://www.africau.edu/images/default/sample.pdf -o /tmp/sample.pdf
+      - name: Generate a sample PDF
+        run: |
+          python3 .github/scripts/make_sample_pdf.py /tmp/sample.pdf
       - name: Inspect launcher script
         run: head -60 ./composeApp/build/compose/binaries/main/app/Pagewise/bin/Pagewise
       - name: Launch under Xvfb, seed the PDF, screenshot the library
