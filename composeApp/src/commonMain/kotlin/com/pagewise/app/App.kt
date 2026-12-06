@@ -16,6 +16,7 @@ import com.pagewise.app.di.appModule
 import com.pagewise.app.library.LibraryScreen
 import com.pagewise.app.navigation.Destination
 import com.pagewise.app.theme.*
+import com.pagewise.app.ui.AppIcons
 import org.koin.compose.KoinApplication
 
 /**
