@@ -40,7 +40,7 @@ fun App(initialBookId: String? = null) {
                 current = Destination.Library
                 openBookId = null
             }
-            Row(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 Rail(current, onNavigate = { current = it })
                 Box(Modifier.fillMaxSize().background(Ivory)) {
                     when {
