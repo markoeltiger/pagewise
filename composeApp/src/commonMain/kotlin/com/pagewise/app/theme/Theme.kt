@@ -28,6 +28,7 @@ private val DarkColors = darkColorScheme(
 fun PagewiseTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (darkTheme) DarkColors else LightColors,
+        typography = PagewiseTypography,
         content = content,
     )
 }
