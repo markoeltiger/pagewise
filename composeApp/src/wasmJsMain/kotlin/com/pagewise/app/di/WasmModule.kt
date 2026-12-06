@@ -2,11 +2,13 @@ package com.pagewise.app.di
 
 import com.pagewise.core.model.Annotation
 import com.pagewise.core.model.Book
+import com.pagewise.core.model.Bookmark
 import com.pagewise.core.model.Note
 import com.pagewise.core.model.ReadingProgress
 import com.pagewise.core.model.ReadingStatus
 import com.pagewise.core.repository.AnnotationRepository
 import com.pagewise.core.repository.BookImportInput
+import com.pagewise.core.repository.BookmarkRepository
 import com.pagewise.core.repository.BookRepository
 import com.pagewise.core.repository.NoteRepository
 import com.pagewise.core.repository.ReadingProgressRepository
@@ -69,9 +71,22 @@ class InMemoryNoteRepository : NoteRepository {
     override suspend fun delete(id: String) { items.value = items.value.filterNot { it.id == id } }
 }
 
+class InMemoryBookmarkRepository : BookmarkRepository {
+    private val items = MutableStateFlow<List<Bookmark>>(emptyList())
+    override fun observeBookmarks(bookId: String): Flow<List<Bookmark>> =
+        MutableStateFlow(items.value.filter { it.bookId == bookId })
+    override suspend fun add(bookmark: Bookmark) {
+        items.value = items.value.filterNot { it.id == bookmark.id } + bookmark
+    }
+    override suspend fun delete(id: String) { items.value = items.value.filterNot { it.id == id } }
+    override suspend fun getForPage(bookId: String, pageIndex: Int): Bookmark? =
+        items.value.firstOrNull { it.bookId == bookId && it.pageIndex == pageIndex }
+}
+
 actual val platformModule = module {
     single<BookRepository> { InMemoryBookRepository() }
     single<ReadingProgressRepository> { InMemoryProgressRepository() }
     single<AnnotationRepository> { InMemoryAnnotationRepository() }
     single<NoteRepository> { InMemoryNoteRepository() }
+    single<BookmarkRepository> { InMemoryBookmarkRepository() }
 }

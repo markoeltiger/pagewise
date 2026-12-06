@@ -71,6 +71,15 @@ class DatabaseTest {
     }
 
     @Test
+    fun bookmarksRoundTrip() = runTest {
+        db.bookmarkDao().upsert(BookmarkEntity("bm1", "b1", pageIndex = 2, label = null, createdAtEpochMs = 1))
+        assertEquals(2, db.bookmarkDao().getForPage("b1", 2)?.pageIndex)
+        assertEquals(1, db.bookmarkDao().observeForBook("b1").first().size)
+        db.bookmarkDao().delete("bm1")
+        assertEquals(0, db.bookmarkDao().observeForBook("b1").first().size)
+    }
+
+    @Test
     fun duplicateHashIsDetectable() = runTest {
         val book = BookEntity(
             id = "b2", title = "Dup", author = null, description = null,

@@ -2,11 +2,13 @@ package com.pagewise.data
 
 import com.pagewise.core.model.Annotation
 import com.pagewise.core.model.Book
+import com.pagewise.core.model.Bookmark
 import com.pagewise.core.model.Note
 import com.pagewise.core.model.ReadingProgress
 import com.pagewise.core.model.ReadingStatus
 import com.pagewise.core.repository.AnnotationRepository
 import com.pagewise.core.repository.BookImportInput
+import com.pagewise.core.repository.BookmarkRepository
 import com.pagewise.core.repository.BookRepository
 import com.pagewise.core.repository.NoteRepository
 import com.pagewise.core.repository.ReadingProgressRepository
@@ -66,4 +68,16 @@ class RoomNoteRepository(private val db: PagewiseDatabase) : NoteRepository {
     override suspend fun upsert(note: Note) = db.noteDao().upsert(note.toEntity())
 
     override suspend fun delete(id: String) = db.noteDao().delete(id)
+}
+
+class RoomBookmarkRepository(private val db: PagewiseDatabase) : BookmarkRepository {
+    override fun observeBookmarks(bookId: String): Flow<List<Bookmark>> =
+        db.bookmarkDao().observeForBook(bookId).map { list -> list.map { it.toDomain() } }
+
+    override suspend fun add(bookmark: Bookmark) = db.bookmarkDao().upsert(bookmark.toEntity())
+
+    override suspend fun delete(id: String) = db.bookmarkDao().delete(id)
+
+    override suspend fun getForPage(bookId: String, pageIndex: Int): Bookmark? =
+        db.bookmarkDao().getForPage(bookId, pageIndex)?.toDomain()
 }

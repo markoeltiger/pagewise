@@ -29,9 +29,11 @@ import com.pagewise.app.ui.AppIcons
 import com.pagewise.core.model.Annotation
 import com.pagewise.core.model.AnnotationType
 import com.pagewise.core.model.Book
+import com.pagewise.core.model.Bookmark
 import com.pagewise.core.model.ReadingProgress
 import com.pagewise.core.repository.AnnotationRepository
 import com.pagewise.core.repository.BookRepository
+import com.pagewise.core.repository.BookmarkRepository
 import com.pagewise.core.repository.ReadingProgressRepository
 import com.pagewise.pdf.PdfDocument
 import com.pagewise.pdf.PdfOutlineItem
@@ -54,8 +56,10 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
     val books = koinInject<BookRepository>()
     val progress = koinInject<ReadingProgressRepository>()
     val annotationsRepo = koinInject<AnnotationRepository>()
+    val bookmarkRepo = koinInject<BookmarkRepository>()
     val scope = rememberCoroutineScope()
     val annotations by annotationsRepo.observeAnnotations(bookId).collectAsState(initial = emptyList())
+    val bookmarks by bookmarkRepo.observeBookmarks(bookId).collectAsState(initial = emptyList())
 
     var book by remember { mutableStateOf<Book?>(null) }
     var doc by remember { mutableStateOf<PdfDocument?>(null) }
@@ -150,7 +154,29 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().background(Ivory)) {
-        ReaderToolbar(book!!.title, currentPage.value, d.pageCount, onClose)
+        ReaderToolbar(
+            title = book!!.title,
+            page = currentPage.value,
+            total = d.pageCount,
+            bookmarked = bookmarks.any { it.pageIndex == currentPage.value },
+            onToggleBookmark = {
+                val page = currentPage.value
+                val existing = bookmarks.firstOrNull { it.pageIndex == page }
+                scope.launch {
+                    if (existing != null) {
+                        bookmarkRepo.delete(existing.id)
+                    } else {
+                        bookmarkRepo.add(
+                            Bookmark(
+                                id = newId("bm"), bookId = bookId, pageIndex = page,
+                                label = null, createdAt = Clock.System.now(),
+                            )
+                        )
+                    }
+                }
+            },
+            onClose = onClose,
+        )
         Row(Modifier.fillMaxSize()) {
             if (outline.isNotEmpty()) {
                 ContentsSidebar(outline, currentPage.value) { page ->
@@ -213,6 +239,7 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                 }
                 PageJumpList(
                     current = currentPage.value, total = d.pageCount,
+                    bookmarkedPages = bookmarks.map { it.pageIndex }.toSet(),
                     modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
                 ) { page -> scope.launch { listState.scrollToItem(page) } }
             }
@@ -221,7 +248,14 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
 }
 
 @Composable
-private fun ReaderToolbar(title: String, page: Int, total: Int, onClose: () -> Unit) {
+private fun ReaderToolbar(
+    title: String,
+    page: Int,
+    total: Int,
+    bookmarked: Boolean,
+    onToggleBookmark: () -> Unit,
+    onClose: () -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth().height(52.dp).background(RailDark).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -231,6 +265,12 @@ private fun ReaderToolbar(title: String, page: Int, total: Int, onClose: () -> U
         }
         Text("My library / $title", color = OnDarkSecondary, fontSize = 13.sp,
             maxLines = 1, modifier = Modifier.weight(1f))
+        IconButton(onClick = onToggleBookmark) {
+            Icon(
+                AppIcons.Star, contentDescription = "Bookmark page",
+                tint = if (bookmarked) MutedGold else OnDarkSecondary,
+            )
+        }
         Box(
             Modifier.clip(RoundedCornerShape(16.dp))
                 .background(RailDark)
@@ -273,7 +313,13 @@ private fun ContentsSidebar(outline: List<PdfOutlineItem>, currentPage: Int, onJ
 }
 
 @Composable
-private fun PageJumpList(current: Int, total: Int, modifier: Modifier = Modifier, onJump: (Int) -> Unit) {
+private fun PageJumpList(
+    current: Int,
+    total: Int,
+    bookmarkedPages: Set<Int>,
+    modifier: Modifier = Modifier,
+    onJump: (Int) -> Unit,
+) {
     val window = ((current - 3)..(current + 3)).filter { it in 0 until total }
     Column(
         modifier.clip(RoundedCornerShape(14.dp)).background(CarouselDark).padding(8.dp),
@@ -287,7 +333,11 @@ private fun PageJumpList(current: Int, total: Int, modifier: Modifier = Modifier
                     .clickable { onJump(page) }
                     .padding(horizontal = 14.dp, vertical = 5.dp),
             ) {
-                Text("${page + 1}", color = OnDark, fontSize = 12.sp)
+                Text(
+                    "${page + 1}",
+                    color = if (page in bookmarkedPages) MutedGold else OnDark,
+                    fontSize = 12.sp,
+                )
             }
         }
     }

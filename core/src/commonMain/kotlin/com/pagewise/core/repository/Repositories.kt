@@ -2,6 +2,7 @@ package com.pagewise.core.repository
 
 import com.pagewise.core.model.Annotation
 import com.pagewise.core.model.Book
+import com.pagewise.core.model.Bookmark
 import com.pagewise.core.model.Note
 import com.pagewise.core.model.ReadingProgress
 import kotlinx.coroutines.flow.Flow
@@ -25,6 +26,13 @@ interface BookRepository {
 interface ReadingProgressRepository {
     suspend fun saveProgress(progress: ReadingProgress)
     suspend fun getProgress(bookId: String, deviceId: String): ReadingProgress?
+}
+
+interface BookmarkRepository {
+    fun observeBookmarks(bookId: String): Flow<List<Bookmark>>
+    suspend fun add(bookmark: Bookmark)
+    suspend fun delete(id: String)
+    suspend fun getForPage(bookId: String, pageIndex: Int): Bookmark?
 }
 
 interface NoteRepository {
