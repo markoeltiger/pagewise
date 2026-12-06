@@ -80,6 +80,19 @@ class DatabaseTest {
     }
 
     @Test
+    fun collectionsRoundTrip() = runTest {
+        db.collectionDao().upsert(CollectionEntity("c1", "Sci-fi", 1, 1))
+        db.collectionDao().addBook(CollectionBookEntity("c1", "b1"))
+        assertEquals(listOf("Sci-fi"), db.collectionDao().observeAll().first().map { it.name })
+        assertEquals(listOf("b1"), db.collectionDao().observeBookIds("c1").first())
+        db.collectionDao().removeBook("c1", "b1")
+        assertEquals(0, db.collectionDao().observeBookIds("c1").first().size)
+        db.collectionDao().deleteLinks("c1")
+        db.collectionDao().delete("c1")
+        assertEquals(0, db.collectionDao().observeAll().first().size)
+    }
+
+    @Test
     fun duplicateHashIsDetectable() = runTest {
         val book = BookEntity(
             id = "b2", title = "Dup", author = null, description = null,

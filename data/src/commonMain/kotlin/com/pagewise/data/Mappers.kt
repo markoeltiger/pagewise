@@ -4,6 +4,7 @@ import com.pagewise.core.model.Annotation
 import com.pagewise.core.model.AnnotationType
 import com.pagewise.core.model.Book
 import com.pagewise.core.model.Bookmark
+import com.pagewise.core.model.Collection
 import com.pagewise.core.model.Note
 import com.pagewise.core.model.PageRect
 import com.pagewise.core.model.ReadingProgress
@@ -11,6 +12,7 @@ import com.pagewise.core.model.ReadingStatus
 import com.pagewise.database.AnnotationEntity
 import com.pagewise.database.BookEntity
 import com.pagewise.database.BookmarkEntity
+import com.pagewise.database.CollectionEntity
 import com.pagewise.database.NoteEntity
 import com.pagewise.database.ReadingProgressEntity
 import kotlinx.datetime.Instant
@@ -86,4 +88,10 @@ fun BookmarkEntity.toDomain(): Bookmark = Bookmark(
 fun Bookmark.toEntity(): BookmarkEntity = BookmarkEntity(
     id = id, bookId = bookId, pageIndex = pageIndex, label = label,
     createdAtEpochMs = createdAt.toEpochMilliseconds(),
+)
+
+fun CollectionEntity.toDomain(): Collection = Collection(
+    id = id, name = name,
+    createdAt = Instant.fromEpochMilliseconds(createdAtEpochMs),
+    updatedAt = Instant.fromEpochMilliseconds(updatedAtEpochMs),
 )

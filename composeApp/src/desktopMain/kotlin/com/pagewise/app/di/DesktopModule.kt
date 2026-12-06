@@ -2,6 +2,7 @@ package com.pagewise.app.di
 
 import com.pagewise.core.repository.AnnotationRepository
 import com.pagewise.core.repository.BookmarkRepository
+import com.pagewise.core.repository.CollectionRepository
 import com.pagewise.core.repository.BookRepository
 import com.pagewise.core.repository.NoteRepository
 import com.pagewise.core.repository.ReadingProgressRepository
@@ -9,6 +10,7 @@ import com.pagewise.data.DesktopBookImport
 import com.pagewise.data.RoomAnnotationRepository
 import com.pagewise.data.RoomBookRepository
 import com.pagewise.data.RoomBookmarkRepository
+import com.pagewise.data.RoomCollectionRepository
 import com.pagewise.data.RoomNoteRepository
 import com.pagewise.data.RoomReadingProgressRepository
 import com.pagewise.database.PagewiseDatabase
@@ -22,5 +24,6 @@ actual val platformModule = module {
     single<AnnotationRepository> { RoomAnnotationRepository(get()) }
     single<NoteRepository> { RoomNoteRepository(get()) }
     single<BookmarkRepository> { RoomBookmarkRepository(get()) }
+    single<CollectionRepository> { RoomCollectionRepository(get()) }
     single { DesktopBookImport(get()) }
 }

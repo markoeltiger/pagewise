@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,10 +24,15 @@ import com.pagewise.app.decodeImageBitmap
 import com.pagewise.app.theme.*
 import com.pagewise.app.ui.AppIcons
 import com.pagewise.core.model.Book
+import com.pagewise.core.model.Collection
+import com.pagewise.core.repository.BookRepository
+import com.pagewise.core.repository.CollectionRepository
 import com.pagewise.core.usecase.GetLibrary
 import com.pagewise.pdf.PdfSource
 import com.pagewise.pdf.platformPdfEngine
+import kotlin.time.Clock
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import kotlin.math.abs
@@ -39,17 +45,32 @@ import kotlin.math.abs
 @Composable
 fun LibraryScreen(onOpenBook: (String) -> Unit) {
     val getLibrary = koinInject<GetLibrary>()
+    val bookRepo = koinInject<BookRepository>()
+    val collectionRepo = koinInject<CollectionRepository>()
+    val scope = rememberCoroutineScope()
     val loadedBooks by getLibrary().collectAsState(initial = null)
+    val collections by collectionRepo.observeCollections().collectAsState(initial = emptyList())
+    var activeCollection by remember { mutableStateOf<String?>(null) }
+    var editingBook by remember { mutableStateOf<Book?>(null) }
+    var showNewCollection by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var gridView by remember { mutableStateOf(true) }
     var message by remember { mutableStateOf<String?>(null) }
     val launchImport = rememberPdfImport { title -> message = "Imported \"$title\"" }
     val covers = remember { mutableStateMapOf<String, ImageBitmap?>() }
 
-    val books = loadedBooks.orEmpty().filter {
-        query.isBlank() || it.title.contains(query, ignoreCase = true) ||
-            it.author?.contains(query, ignoreCase = true) == true
-    }
+    val activeBookIds by remember(activeCollection) {
+        if (activeCollection == null) kotlinx.coroutines.flow.flowOf<List<String>?>(null)
+        else collectionRepo.observeCollectionBookIds(activeCollection!!)
+            .let { f -> kotlinx.coroutines.flow.flow<List<String>?> { f.collect { emit(it) } } }
+    }.collectAsState(initial = if (activeCollection == null) null else emptyList())
+
+    val books = loadedBooks.orEmpty()
+        .filter { activeBookIds == null || it.id in activeBookIds!! }
+        .filter {
+            query.isBlank() || it.title.contains(query, ignoreCase = true) ||
+                it.author?.contains(query, ignoreCase = true) == true
+        }
 
     Column(Modifier.fillMaxSize().background(Ivory).padding(horizontal = 28.dp, vertical = 20.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -71,7 +92,20 @@ fun LibraryScreen(onOpenBook: (String) -> Unit) {
             Spacer(Modifier.height(Spacing.sm))
             Text(it, style = MaterialTheme.typography.bodyMedium, color = InkSecondary)
         }
-        Spacer(Modifier.height(Spacing.md))
+        Spacer(Modifier.height(Spacing.sm))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            item {
+                FilterChip("All", activeCollection == null) { activeCollection = null }
+            }
+            items(collections.size) { i ->
+                val c = collections[i]
+                FilterChip(c.name, activeCollection == c.id) { activeCollection = c.id }
+            }
+            item {
+                FilterChip("+ New collection", false) { showNewCollection = true }
+            }
+        }
+        Spacer(Modifier.height(Spacing.sm))
         when {
             loadedBooks == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = TerracottaBright)
@@ -89,16 +123,163 @@ fun LibraryScreen(onOpenBook: (String) -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 items(books.size, key = { books[it].id }) { i ->
-                    BookCard(books[i], covers, onOpenBook)
+                    BookCard(books[i], covers, onOpenBook, onEdit = { editingBook = books[i] })
                 }
             }
             else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 items(books.size, key = { books[it].id }) { i ->
-                    BookRow(books[i], covers, onOpenBook)
+                    BookRow(books[i], covers, onOpenBook, onEdit = { editingBook = books[i] })
                 }
             }
         }
     }
+
+    editingBook?.let { book ->
+        EditBookDialog(
+            book = book,
+            collections = collections,
+            collectionRepo = collectionRepo,
+            onDismiss = { editingBook = null },
+            onSave = { updated, membership ->
+                scope.launch {
+                    bookRepo.updateBook(updated)
+                    for (c in collections) {
+                        val shouldHave = c.id in membership
+                        if (shouldHave) collectionRepo.addBook(c.id, book.id)
+                        else collectionRepo.removeBook(c.id, book.id)
+                    }
+                    editingBook = null
+                }
+            },
+            onDelete = {
+                scope.launch {
+                    bookRepo.deleteBook(book.id)
+                    editingBook = null
+                }
+            },
+        )
+    }
+
+    if (showNewCollection) {
+        NewCollectionDialog(
+            onDismiss = { showNewCollection = false },
+            onCreate = { name ->
+                scope.launch { collectionRepo.createCollection(name) }
+                showNewCollection = false
+            },
+        )
+    }
+}
+
+@Composable
+private fun FilterChip(label: String, active: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.clip(RoundedCornerShape(Corners.pill))
+            .background(if (active) Terracotta else Ink.copy(alpha = 0.08f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = Spacing.md, vertical = Spacing.sm),
+    ) {
+        Text(label, color = if (active) OnDark else Ink,
+            style = MaterialTheme.typography.labelLarge, maxLines = 1)
+    }
+}
+
+@Composable
+private fun EditBookDialog(
+    book: Book,
+    collections: List<Collection>,
+    collectionRepo: CollectionRepository,
+    onDismiss: () -> Unit,
+    onSave: (Book, Set<String>) -> Unit,
+    onDelete: () -> Unit,
+) {
+    var title by remember { mutableStateOf(book.title) }
+    var author by remember { mutableStateOf(book.author ?: "") }
+    var description by remember { mutableStateOf(book.description ?: "") }
+    val membership = remember { mutableStateMapOf<String, Boolean>() }
+    for (c in collections) {
+        val ids by collectionRepo.observeCollectionBookIds(c.id).collectAsState(initial = null)
+        LaunchedEffect(c.id, ids) {
+            if (ids != null && c.id !in membership) membership[c.id] = book.id in ids!!
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit book", style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column {
+                AppTextField(value = title, onValueChange = { title = it }, placeholder = "Title")
+                Spacer(Modifier.height(Spacing.sm))
+                AppTextField(value = author, onValueChange = { author = it }, placeholder = "Author")
+                Spacer(Modifier.height(Spacing.sm))
+                AppTextField(
+                    value = description, onValueChange = { description = it },
+                    placeholder = "Description", singleLine = false,
+                )
+                if (collections.isNotEmpty()) {
+                    Spacer(Modifier.height(Spacing.md))
+                    Text("Collections", style = MaterialTheme.typography.labelLarge, color = Ink)
+                    for (c in collections) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
+                                .clickable { membership[c.id] = membership[c.id] != true },
+                        ) {
+                            Checkbox(
+                                checked = membership[c.id] == true,
+                                onCheckedChange = { membership[c.id] = it == true },
+                            )
+                            Text(c.name, color = Ink, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(Spacing.sm))
+                Text(
+                    "Delete book", color = Terracotta,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                        .clickable { onDelete() }.padding(vertical = Spacing.sm),
+                )
+            }
+        },
+        confirmButton = {
+            AppPrimaryButton(text = "Save", onClick = {
+                if (title.isNotBlank()) {
+                    onSave(
+                        book.copy(
+                            title = title.trim(),
+                            author = author.trim().ifBlank { null },
+                            description = description.trim().ifBlank { null },
+                            updatedAt = Clock.System.now(),
+                        ),
+                        membership.filterValues { it }.keys,
+                    )
+                }
+            })
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = InkSecondary) }
+        },
+    )
+}
+
+@Composable
+private fun NewCollectionDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("New collection", style = MaterialTheme.typography.titleLarge) },
+        text = {
+            AppTextField(value = name, onValueChange = { name = it }, placeholder = "Name")
+        },
+        confirmButton = {
+            AppPrimaryButton(text = "Create", onClick = { if (name.isNotBlank()) onCreate(name) })
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = InkSecondary) }
+        },
+    )
 }
 
 /** Load (or render and cache) the cover thumbnail for a book (PW-051). */
@@ -126,10 +307,24 @@ private fun rememberCover(book: Book, covers: MutableMap<String, ImageBitmap?>):
 }
 
 @Composable
-private fun BookCard(book: Book, covers: MutableMap<String, ImageBitmap?>, onOpenBook: (String) -> Unit) {
+private fun BookCard(
+    book: Book,
+    covers: MutableMap<String, ImageBitmap?>,
+    onOpenBook: (String) -> Unit,
+    onEdit: () -> Unit,
+) {
     val cover = rememberCover(book, covers)
     Column(Modifier.clip(RoundedCornerShape(8.dp)).clickable { onOpenBook(book.id) }) {
-        CoverImage(book, cover, Modifier.width(110.dp).height(160.dp))
+        Box {
+            CoverImage(book, cover, Modifier.width(110.dp).height(160.dp))
+            IconButton(
+                onClick = onEdit,
+                modifier = Modifier.align(Alignment.TopEnd).size(28.dp)
+                    .background(Ivory.copy(alpha = 0.85f), RoundedCornerShape(14.dp)),
+            ) {
+                Icon(AppIcons.MoreVert, contentDescription = "Edit", tint = Ink, modifier = Modifier.size(16.dp))
+            }
+        }
         Spacer(Modifier.height(Spacing.sm))
         Text(book.title, style = MaterialTheme.typography.labelLarge, color = Ink,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -141,7 +336,12 @@ private fun BookCard(book: Book, covers: MutableMap<String, ImageBitmap?>, onOpe
 }
 
 @Composable
-private fun BookRow(book: Book, covers: MutableMap<String, ImageBitmap?>, onOpenBook: (String) -> Unit) {
+private fun BookRow(
+    book: Book,
+    covers: MutableMap<String, ImageBitmap?>,
+    onOpenBook: (String) -> Unit,
+    onEdit: () -> Unit,
+) {
     val cover = rememberCover(book, covers)
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(Corners.card))
@@ -157,7 +357,9 @@ private fun BookRow(book: Book, covers: MutableMap<String, ImageBitmap?>, onOpen
         }
         Text(book.totalPages?.let { "$it pages" } ?: "",
             style = MaterialTheme.typography.labelMedium, color = InkSecondary)
-        Spacer(Modifier.width(Spacing.sm))
+        IconButton(onClick = onEdit) {
+            Icon(AppIcons.MoreVert, contentDescription = "Edit", tint = InkSecondary)
+        }
         Icon(AppIcons.ChevronRight, contentDescription = null, tint = InkSecondary)
     }
 }

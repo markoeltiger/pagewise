@@ -2,6 +2,7 @@ package com.pagewise.core.repository
 
 import com.pagewise.core.model.Annotation
 import com.pagewise.core.model.Book
+import com.pagewise.core.model.Collection
 import com.pagewise.core.model.Bookmark
 import com.pagewise.core.model.Note
 import com.pagewise.core.model.ReadingProgress
@@ -20,7 +21,18 @@ interface BookRepository {
     fun observeBooks(): Flow<List<Book>>
     suspend fun getBook(id: String): Book?
     suspend fun importBook(input: BookImportInput): Book
+    suspend fun updateBook(book: Book)
     suspend fun deleteBook(id: String)
+}
+
+interface CollectionRepository {
+    fun observeCollections(): Flow<List<Collection>>
+    /** Book ids currently in the given collection. */
+    fun observeCollectionBookIds(collectionId: String): Flow<List<String>>
+    suspend fun createCollection(name: String): Collection
+    suspend fun addBook(collectionId: String, bookId: String)
+    suspend fun removeBook(collectionId: String, bookId: String)
+    suspend fun deleteCollection(id: String)
 }
 
 interface ReadingProgressRepository {

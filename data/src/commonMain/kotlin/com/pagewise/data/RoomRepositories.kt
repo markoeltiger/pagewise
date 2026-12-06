@@ -3,16 +3,20 @@ package com.pagewise.data
 import com.pagewise.core.model.Annotation
 import com.pagewise.core.model.Book
 import com.pagewise.core.model.Bookmark
+import com.pagewise.core.model.Collection
 import com.pagewise.core.model.Note
 import com.pagewise.core.model.ReadingProgress
 import com.pagewise.core.model.ReadingStatus
 import com.pagewise.core.repository.AnnotationRepository
 import com.pagewise.core.repository.BookImportInput
 import com.pagewise.core.repository.BookmarkRepository
+import com.pagewise.core.repository.CollectionRepository
 import com.pagewise.core.repository.BookRepository
 import com.pagewise.core.repository.NoteRepository
 import com.pagewise.core.repository.ReadingProgressRepository
 import com.pagewise.database.BookEntity
+import com.pagewise.database.CollectionBookEntity
+import com.pagewise.database.CollectionEntity
 import com.pagewise.database.PagewiseDatabase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -39,7 +43,47 @@ class RoomBookRepository(private val db: PagewiseDatabase) : BookRepository {
         return entity.toDomain()
     }
 
+    override suspend fun updateBook(book: Book) {
+        val existing = db.bookDao().getById(book.id) ?: return
+        db.bookDao().upsert(
+            existing.copy(
+                title = book.title, author = book.author, description = book.description,
+                readingStatus = book.readingStatus.name,
+                updatedAtEpochMs = Clock.System.now().toEpochMilliseconds(),
+            )
+        )
+    }
+
     override suspend fun deleteBook(id: String) = db.bookDao().delete(id)
+}
+
+class RoomCollectionRepository(private val db: PagewiseDatabase) : CollectionRepository {
+    override fun observeCollections(): Flow<List<Collection>> =
+        db.collectionDao().observeAll().map { list -> list.map { it.toDomain() } }
+
+    override fun observeCollectionBookIds(collectionId: String): Flow<List<String>> =
+        db.collectionDao().observeBookIds(collectionId)
+
+    override suspend fun createCollection(name: String): Collection {
+        val now = Clock.System.now().toEpochMilliseconds()
+        val entity = CollectionEntity(
+            id = UUID.randomUUID().toString(), name = name.trim(),
+            createdAtEpochMs = now, updatedAtEpochMs = now,
+        )
+        db.collectionDao().upsert(entity)
+        return entity.toDomain()
+    }
+
+    override suspend fun addBook(collectionId: String, bookId: String) =
+        db.collectionDao().addBook(CollectionBookEntity(collectionId, bookId))
+
+    override suspend fun removeBook(collectionId: String, bookId: String) =
+        db.collectionDao().removeBook(collectionId, bookId)
+
+    override suspend fun deleteCollection(id: String) {
+        db.collectionDao().deleteLinks(id)
+        db.collectionDao().delete(id)
+    }
 }
 
 class RoomReadingProgressRepository(private val db: PagewiseDatabase) : ReadingProgressRepository {

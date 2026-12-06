@@ -77,3 +77,27 @@ interface BookmarkDao {
     @Query("DELETE FROM bookmarks WHERE id = :id")
     suspend fun delete(id: String)
 }
+
+@Dao
+interface CollectionDao {
+    @Query("SELECT * FROM collections ORDER BY name")
+    fun observeAll(): Flow<List<CollectionEntity>>
+
+    @Query("SELECT bookId FROM collection_books WHERE collectionId = :collectionId")
+    fun observeBookIds(collectionId: String): Flow<List<String>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(collection: CollectionEntity)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addBook(link: CollectionBookEntity)
+
+    @Query("DELETE FROM collection_books WHERE collectionId = :collectionId AND bookId = :bookId")
+    suspend fun removeBook(collectionId: String, bookId: String)
+
+    @Query("DELETE FROM collections WHERE id = :id")
+    suspend fun delete(id: String)
+
+    @Query("DELETE FROM collection_books WHERE collectionId = :id")
+    suspend fun deleteLinks(id: String)
+}

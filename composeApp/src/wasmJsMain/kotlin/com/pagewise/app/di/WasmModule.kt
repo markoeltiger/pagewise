@@ -3,12 +3,14 @@ package com.pagewise.app.di
 import com.pagewise.core.model.Annotation
 import com.pagewise.core.model.Book
 import com.pagewise.core.model.Bookmark
+import com.pagewise.core.model.Collection
 import com.pagewise.core.model.Note
 import com.pagewise.core.model.ReadingProgress
 import com.pagewise.core.model.ReadingStatus
 import com.pagewise.core.repository.AnnotationRepository
 import com.pagewise.core.repository.BookImportInput
 import com.pagewise.core.repository.BookmarkRepository
+import com.pagewise.core.repository.CollectionRepository
 import com.pagewise.core.repository.BookRepository
 import com.pagewise.core.repository.NoteRepository
 import com.pagewise.core.repository.ReadingProgressRepository
@@ -25,6 +27,10 @@ class InMemoryBookRepository : BookRepository {
     private val books = MutableStateFlow<List<Book>>(emptyList())
     override fun observeBooks(): Flow<List<Book>> = books
     override suspend fun getBook(id: String): Book? = books.value.firstOrNull { it.id == id }
+    override suspend fun updateBook(book: Book) {
+        books.value = books.value.map { if (it.id == book.id) book else it }
+    }
+
     override suspend fun importBook(input: BookImportInput): Book {
         val now = Clock.System.now()
         val book = Book(
@@ -84,10 +90,36 @@ class InMemoryBookmarkRepository : BookmarkRepository {
         items.value.firstOrNull { it.bookId == bookId && it.pageIndex == pageIndex }
 }
 
+class InMemoryCollectionRepository : CollectionRepository {
+    private val collections = MutableStateFlow<List<Collection>>(emptyList())
+    private val links = MutableStateFlow<Map<String, Set<String>>>(emptyMap())
+    override fun observeCollections(): Flow<List<Collection>> = collections
+    override fun observeCollectionBookIds(collectionId: String): Flow<List<String>> =
+        MutableStateFlow(links.value[collectionId]?.toList() ?: emptyList())
+    override suspend fun createCollection(name: String): Collection {
+        val now = Clock.System.now()
+        val c = Collection(id = "col-" + (collections.value.size + 1), name = name.trim(),
+            createdAt = now, updatedAt = now)
+        collections.value = collections.value + c
+        return c
+    }
+    override suspend fun addBook(collectionId: String, bookId: String) {
+        links.value = links.value + (collectionId to ((links.value[collectionId] ?: emptySet()) + bookId))
+    }
+    override suspend fun removeBook(collectionId: String, bookId: String) {
+        links.value = links.value + (collectionId to ((links.value[collectionId] ?: emptySet()) - bookId))
+    }
+    override suspend fun deleteCollection(id: String) {
+        collections.value = collections.value.filterNot { it.id == id }
+        links.value = links.value - id
+    }
+}
+
 actual val platformModule = module {
     single<BookRepository> { InMemoryBookRepository() }
     single<ReadingProgressRepository> { InMemoryProgressRepository() }
     single<AnnotationRepository> { InMemoryAnnotationRepository() }
     single<NoteRepository> { InMemoryNoteRepository() }
     single<BookmarkRepository> { InMemoryBookmarkRepository() }
+    single<CollectionRepository> { InMemoryCollectionRepository() }
 }
