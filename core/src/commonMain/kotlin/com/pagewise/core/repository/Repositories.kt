@@ -1,0 +1,37 @@
+package com.pagewise.core.repository
+
+import com.pagewise.core.model.Annotation
+import com.pagewise.core.model.Book
+import com.pagewise.core.model.ReadingProgress
+import kotlinx.coroutines.flow.Flow
+
+data class BookImportInput(
+    val title: String,
+    val author: String?,
+    val description: String?,
+    val fileId: String,
+)
+
+interface BookRepository {
+    fun observeBooks(): Flow<List<Book>>
+    suspend fun getBook(id: String): Book?
+    suspend fun importBook(input: BookImportInput): Book
+    suspend fun deleteBook(id: String)
+}
+
+interface ReadingProgressRepository {
+    suspend fun saveProgress(progress: ReadingProgress)
+    suspend fun getProgress(bookId: String, deviceId: String): ReadingProgress?
+}
+
+interface AnnotationRepository {
+    fun observeAnnotations(bookId: String): Flow<List<Annotation>>
+    suspend fun create(annotation: Annotation)
+    suspend fun update(annotation: Annotation)
+    suspend fun delete(id: String)
+}
+
+/**
+ * Implementations live in the data module and are injected with Koin (ADR-0005).
+ * Every mutating call must record a sync outbox operation (ADR-0002).
+ */

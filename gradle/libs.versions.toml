@@ -1,0 +1,35 @@
+# Central dependency catalog (PW-006).
+# Pinned 2026-12-06 from public release pages: Kotlin 2.5.0, Compose Multiplatform 1.13.0,
+# AGP 9.5.0, kotlinx-coroutines 1.11.0, Koin 4.1.0.
+# TODO(PW-006/PW-011): verify the whole set compiles together on the first real build,
+# then pin Room/Ktor/supabase-kt below before M2/M5 work starts.
+[versions]
+kotlin = "2.5.0"
+agp = "9.5.0"
+compose-multiplatform = "1.13.0"
+android-compileSdk = "36"
+android-minSdk = "26"
+android-targetSdk = "36"
+kotlinx-coroutines = "1.11.0"
+kotlinx-serialization = "1.9.0"
+kotlinx-datetime = "0.7.1"
+koin = "4.1.0"
+# room = "TODO-verify"        # M2 (PW-013): Room KMP for Android + JVM
+# ktor = "TODO-verify"        # M5 (PW-032+): networking
+# supabase-kt = "TODO-verify" # M5 (PW-032+): Supabase client
+# pdfbox = "TODO-verify"      # M3 (PW-018+): desktop PDF adapter
+
+[libraries]
+kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
+kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
+kotlinx-datetime = { group = "org.jetbrains.kotlinx", name = "kotlinx-datetime", version.ref = "kotlinx-datetime" }
+koin-core = { group = "io.insert-koin", name = "koin-core", version.ref = "koin" }
+kotlin-test = { group = "org.jetbrains.kotlin", name = "kotlin-test", version.ref = "kotlin" }
+
+[plugins]
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+android-application = { id = "com.android.application", version.ref = "agp" }
+android-library = { id = "com.android.library", version.ref = "agp" }
+compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "compose-multiplatform" }
+compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
