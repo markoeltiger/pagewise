@@ -83,11 +83,13 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
             doc = opened
             outline = runCatching { opened.outline() }.getOrDefault(emptyList())
             val saved = progress.getProgress(bookId, deviceId())
+            // Mark restored BEFORE scrolling: scrollToItem suspends until the list is
+            // composed, and the list only renders once restored is true.
+            restored = true
             if (saved != null) {
                 zoom = saved.zoomScale.coerceIn(0.5f, 3f)
                 listState.scrollToItem(saved.pageIndex.coerceIn(0, opened.pageCount - 1))
             }
-            restored = true
         } catch (t: Throwable) {
             error = t.message ?: "Could not open PDF"
         }
