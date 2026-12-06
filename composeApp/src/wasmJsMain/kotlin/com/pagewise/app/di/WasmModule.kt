@@ -1,10 +1,14 @@
 package com.pagewise.app.di
 
+import com.pagewise.core.model.Annotation
 import com.pagewise.core.model.Book
+import com.pagewise.core.model.Note
 import com.pagewise.core.model.ReadingProgress
 import com.pagewise.core.model.ReadingStatus
+import com.pagewise.core.repository.AnnotationRepository
 import com.pagewise.core.repository.BookImportInput
 import com.pagewise.core.repository.BookRepository
+import com.pagewise.core.repository.NoteRepository
 import com.pagewise.core.repository.ReadingProgressRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,7 +48,30 @@ class InMemoryProgressRepository : ReadingProgressRepository {
         store[bookId to deviceId]
 }
 
+class InMemoryAnnotationRepository : AnnotationRepository {
+    private val items = MutableStateFlow<List<Annotation>>(emptyList())
+    override fun observeAnnotations(bookId: String): Flow<List<Annotation>> =
+        MutableStateFlow(items.value.filter { it.bookId == bookId })
+    override suspend fun create(annotation: Annotation) { items.value = items.value + annotation }
+    override suspend fun update(annotation: Annotation) {
+        items.value = items.value.map { if (it.id == annotation.id) annotation else it }
+    }
+    override suspend fun delete(id: String) { items.value = items.value.filterNot { it.id == id } }
+}
+
+class InMemoryNoteRepository : NoteRepository {
+    private val items = MutableStateFlow<List<Note>>(emptyList())
+    override fun observeNotes(bookId: String): Flow<List<Note>> =
+        MutableStateFlow(items.value.filter { it.bookId == bookId })
+    override suspend fun upsert(note: Note) {
+        items.value = items.value.filterNot { it.id == note.id } + note
+    }
+    override suspend fun delete(id: String) { items.value = items.value.filterNot { it.id == id } }
+}
+
 actual val platformModule = module {
     single<BookRepository> { InMemoryBookRepository() }
     single<ReadingProgressRepository> { InMemoryProgressRepository() }
+    single<AnnotationRepository> { InMemoryAnnotationRepository() }
+    single<NoteRepository> { InMemoryNoteRepository() }
 }

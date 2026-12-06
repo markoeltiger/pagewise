@@ -1,10 +1,14 @@
 package com.pagewise.app.di
 
 import android.content.Context
+import com.pagewise.core.repository.AnnotationRepository
 import com.pagewise.core.repository.BookRepository
+import com.pagewise.core.repository.NoteRepository
 import com.pagewise.core.repository.ReadingProgressRepository
 import com.pagewise.data.AndroidBookImport
+import com.pagewise.data.RoomAnnotationRepository
 import com.pagewise.data.RoomBookRepository
+import com.pagewise.data.RoomNoteRepository
 import com.pagewise.data.RoomReadingProgressRepository
 import com.pagewise.database.PagewiseDatabase
 import com.pagewise.database.createDatabase
@@ -25,5 +29,7 @@ actual val platformModule = module {
     single<PagewiseDatabase> { createDatabase() }
     single<BookRepository> { RoomBookRepository(get()) }
     single<ReadingProgressRepository> { RoomReadingProgressRepository(get()) }
+    single<AnnotationRepository> { RoomAnnotationRepository(get()) }
+    single<NoteRepository> { RoomNoteRepository(get()) }
     single { AndroidBookImport(AndroidContextHolder.context, get()) }
 }

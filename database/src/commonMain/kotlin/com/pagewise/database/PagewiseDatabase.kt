@@ -6,11 +6,16 @@ import androidx.room.RoomDatabase
 import androidx.room.RoomDatabaseConstructor
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 
-@Database(entities = [BookEntity::class, ReadingProgressEntity::class], version = 1)
+@Database(
+    entities = [BookEntity::class, ReadingProgressEntity::class, AnnotationEntity::class, NoteEntity::class],
+    version = 2,
+)
 @ConstructedBy(PagewiseDatabaseConstructor::class)
 abstract class PagewiseDatabase : RoomDatabase() {
     abstract fun bookDao(): BookDao
     abstract fun readingProgressDao(): ReadingProgressDao
+    abstract fun annotationDao(): AnnotationDao
+    abstract fun noteDao(): NoteDao
 }
 
 @Suppress("NO_ACTUAL_FOR_EXPECT", "EXPECT_ACTUAL_CLASSIFIERS_ARE_IN_BETA_WARNING")
@@ -22,4 +27,7 @@ expect object PagewiseDatabaseConstructor : RoomDatabaseConstructor<PagewiseData
 fun buildDatabase(builder: RoomDatabase.Builder<PagewiseDatabase>): PagewiseDatabase =
     builder
         .setDriver(BundledSQLiteDriver())
+        // Pre-release: schema is still moving; destructive recreation is acceptable
+        // until v0.1 ships, then real migrations are required (PW-008).
+        .fallbackToDestructiveMigration(dropAllTables = true)
         .build()

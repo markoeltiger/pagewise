@@ -35,3 +35,27 @@ interface ReadingProgressDao {
     @Query("SELECT * FROM reading_progress WHERE bookId = :bookId ORDER BY updatedAtEpochMs DESC LIMIT 1")
     suspend fun getLatest(bookId: String): ReadingProgressEntity?
 }
+
+@Dao
+interface AnnotationDao {
+    @Query("SELECT * FROM annotations WHERE bookId = :bookId ORDER BY pageIndex, createdAtEpochMs")
+    fun observeForBook(bookId: String): Flow<List<AnnotationEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(annotation: AnnotationEntity)
+
+    @Query("DELETE FROM annotations WHERE id = :id")
+    suspend fun delete(id: String)
+}
+
+@Dao
+interface NoteDao {
+    @Query("SELECT * FROM notes WHERE bookId = :bookId ORDER BY updatedAtEpochMs DESC")
+    fun observeForBook(bookId: String): Flow<List<NoteEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(note: NoteEntity)
+
+    @Query("DELETE FROM notes WHERE id = :id")
+    suspend fun delete(id: String)
+}

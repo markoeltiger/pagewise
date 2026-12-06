@@ -1,10 +1,14 @@
 package com.pagewise.data
 
+import com.pagewise.core.model.Annotation
 import com.pagewise.core.model.Book
+import com.pagewise.core.model.Note
 import com.pagewise.core.model.ReadingProgress
 import com.pagewise.core.model.ReadingStatus
+import com.pagewise.core.repository.AnnotationRepository
 import com.pagewise.core.repository.BookImportInput
 import com.pagewise.core.repository.BookRepository
+import com.pagewise.core.repository.NoteRepository
 import com.pagewise.core.repository.ReadingProgressRepository
 import com.pagewise.database.BookEntity
 import com.pagewise.database.PagewiseDatabase
@@ -42,4 +46,24 @@ class RoomReadingProgressRepository(private val db: PagewiseDatabase) : ReadingP
 
     override suspend fun getProgress(bookId: String, deviceId: String): ReadingProgress? =
         db.readingProgressDao().get(bookId, deviceId)?.toDomain()
+}
+
+class RoomAnnotationRepository(private val db: PagewiseDatabase) : AnnotationRepository {
+    override fun observeAnnotations(bookId: String): Flow<List<Annotation>> =
+        db.annotationDao().observeForBook(bookId).map { list -> list.map { it.toDomain() } }
+
+    override suspend fun create(annotation: Annotation) = db.annotationDao().upsert(annotation.toEntity())
+
+    override suspend fun update(annotation: Annotation) = db.annotationDao().upsert(annotation.toEntity())
+
+    override suspend fun delete(id: String) = db.annotationDao().delete(id)
+}
+
+class RoomNoteRepository(private val db: PagewiseDatabase) : NoteRepository {
+    override fun observeNotes(bookId: String): Flow<List<Note>> =
+        db.noteDao().observeForBook(bookId).map { list -> list.map { it.toDomain() } }
+
+    override suspend fun upsert(note: Note) = db.noteDao().upsert(note.toEntity())
+
+    override suspend fun delete(id: String) = db.noteDao().delete(id)
 }

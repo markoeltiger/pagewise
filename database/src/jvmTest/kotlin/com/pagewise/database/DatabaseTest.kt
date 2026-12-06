@@ -41,6 +41,36 @@ class DatabaseTest {
     }
 
     @Test
+    fun annotationsAndNotesRoundTrip() = runTest {
+        db.annotationDao().upsert(
+            AnnotationEntity(
+                id = "a1", bookId = "b1", pageIndex = 3, type = "HIGHLIGHT",
+                selectedText = "hello", color = "#E8A33D", note = null,
+                boundsEncoded = "10,20,100,40;10,44,80,64",
+                createdAtEpochMs = 1, updatedAtEpochMs = 1,
+            )
+        )
+        val list = db.annotationDao().observeForBook("b1").first()
+        assertEquals(1, list.size)
+        assertEquals("10,20,100,40;10,44,80,64", list[0].boundsEncoded)
+        db.annotationDao().delete("a1")
+        assertEquals(0, db.annotationDao().observeForBook("b1").first().size)
+
+        db.noteDao().upsert(
+            NoteEntity("n1", "b1", pageIndex = 3, content = "first note", revision = 1,
+                createdAtEpochMs = 1, updatedAtEpochMs = 1)
+        )
+        db.noteDao().upsert(
+            NoteEntity("n1", "b1", pageIndex = 3, content = "edited", revision = 2,
+                createdAtEpochMs = 1, updatedAtEpochMs = 2)
+        )
+        val notes = db.noteDao().observeForBook("b1").first()
+        assertEquals(1, notes.size)
+        assertEquals("edited", notes[0].content)
+        assertEquals(2, notes[0].revision)
+    }
+
+    @Test
     fun duplicateHashIsDetectable() = runTest {
         val book = BookEntity(
             id = "b2", title = "Dup", author = null, description = null,
