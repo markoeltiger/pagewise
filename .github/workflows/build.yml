@@ -36,7 +36,18 @@ jobs:
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb scrot
       - name: Build desktop app
         run: ./gradlew :composeApp:createDistributable
-      - name: Launch under Xvfb and screenshot
+      - name: Download a sample PDF
+        run: curl -fsSL https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf -o /tmp/sample.pdf
+      - name: Launch under Xvfb, seed the PDF, screenshot the library
+        run: |
+          xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
+            JDK_JAVA_OPTIONS="-Dpagewise.seedPdf=/tmp/sample.pdf"               ./composeApp/build/compose/binaries/main/app/Pagewise/bin/Pagewise &
+            APP=$!
+            sleep 45
+            scrot /tmp/pagewise-reader.png
+            kill $APP || true
+          '
+      - name: Launch again on the seeded library
         run: |
           xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
             ./composeApp/build/compose/binaries/main/app/Pagewise/bin/Pagewise &
@@ -48,4 +59,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: pagewise-screenshot
-          path: /tmp/pagewise.png
+          path: |
+            /tmp/pagewise.png
+            /tmp/pagewise-reader.png

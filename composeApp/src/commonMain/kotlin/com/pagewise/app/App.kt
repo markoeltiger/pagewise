@@ -27,11 +27,13 @@ import org.koin.compose.KoinApplication
  * Reader/Notebook/Settings are placeholders until M3/M4.
  */
 @Composable
-fun App() {
+fun App(initialBookId: String? = null) {
     KoinApplication(application = { modules(appModule, platformModule) }) {
         PagewiseTheme {
-            var current by remember { mutableStateOf(Destination.Library) }
-            var openBookId by remember { mutableStateOf<String?>(null) }
+            var current by remember {
+                mutableStateOf(if (initialBookId != null) Destination.Reader else Destination.Library)
+            }
+            var openBookId by remember { mutableStateOf(initialBookId) }
             Row(Modifier.fillMaxSize()) {
                 Rail(current, onNavigate = { current = it })
                 Box(Modifier.fillMaxSize().background(Ivory)) {
