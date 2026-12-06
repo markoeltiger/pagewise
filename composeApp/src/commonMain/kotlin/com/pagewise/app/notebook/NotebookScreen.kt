@@ -36,6 +36,7 @@ fun NotebookScreen(onOpenBook: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val allHighlights by annotations.observeAll().collectAsState(initial = emptyList())
     var showHighlights by remember { mutableStateOf(false) }
+    var notebookQuery by remember { mutableStateOf("") }
 
     val bookList by books.observeBooks().collectAsState(initial = emptyList())
     var selectedBookId by remember { mutableStateOf<String?>(null) }
@@ -74,6 +75,11 @@ fun NotebookScreen(onOpenBook: (String) -> Unit) {
                 }
             }
         }
+        Spacer(Modifier.height(Spacing.sm))
+        AppTextField(
+            value = notebookQuery, onValueChange = { notebookQuery = it },
+            placeholder = "Search notes and highlights",
+        )
         Spacer(Modifier.height(Spacing.md))
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             listOf("Notes", "Highlights").forEachIndexed { i, label ->
@@ -91,7 +97,14 @@ fun NotebookScreen(onOpenBook: (String) -> Unit) {
         }
         Spacer(Modifier.height(Spacing.md))
         if (showHighlights) {
-            HighlightsList(allHighlights, bookList, onOpenBook)
+            HighlightsList(
+                allHighlights.filter {
+                    notebookQuery.isBlank() ||
+                        it.selectedText?.contains(notebookQuery, ignoreCase = true) == true ||
+                        it.note?.contains(notebookQuery, ignoreCase = true) == true
+                },
+                bookList, onOpenBook,
+            )
             return@Column
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -114,18 +127,35 @@ fun NotebookScreen(onOpenBook: (String) -> Unit) {
                     color = InkSecondary, style = MaterialTheme.typography.bodyMedium,
                 )
             }
+            Spacer(Modifier.weight(1f))
+            Text(
+                "Export", color = Terracotta, style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                    .clickable {
+                        val b = bookList.firstOrNull { it.id == bookId } ?: return@clickable
+                        val md = buildNotesMarkdown(b.title, bookNotes, allHighlights.filter { it.bookId == b.id })
+                        scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+                            exportTextFile("${b.title.replace(Regex("[^A-Za-z0-9]+"), "-")}-notes.md", md)
+                        }
+                    }
+                    .padding(6.dp),
+            )
         }
         Spacer(Modifier.height(Spacing.md))
-        if (bookNotes.isEmpty()) {
-            Text("No notes yet.", color = InkSecondary)
+        val visibleNotes = bookNotes.filter {
+            notebookQuery.isBlank() || it.content.contains(notebookQuery, ignoreCase = true)
+        }
+        if (visibleNotes.isEmpty()) {
+            Text(if (bookNotes.isEmpty()) "No notes yet." else "No notes match the search.",
+                color = InkSecondary)
         }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            items(bookNotes.size) { i ->
+            items(visibleNotes.size) { i ->
                 NoteCard(
-                    note = bookNotes[i],
+                    note = visibleNotes[i],
                     onSave = { updated -> scope.launch { notes.upsert(updated) } },
                     onDelete = { id -> scope.launch { notes.delete(id) } },
-                    onOpenPage = { onOpenBook(bookNotes[i].bookId) },
+                    onOpenPage = { onOpenBook(visibleNotes[i].bookId) },
                 )
             }
         }
@@ -243,4 +273,31 @@ private fun HighlightsList(
             }
         }
     }
+}
+
+
+/** Markdown export of a book's notes and highlights (PW-031). */
+internal fun buildNotesMarkdown(
+    bookTitle: String,
+    notes: List<Note>,
+    highlights: List<Annotation>,
+): String {
+    val sb = StringBuilder("# Notes on ").append(bookTitle).append("\n\n")
+    if (notes.isNotEmpty()) {
+        sb.append("## Notes\n\n")
+        for (n in notes.sortedBy { it.pageIndex ?: Int.MAX_VALUE }) {
+            val page = n.pageIndex?.let { " (p. ${it + 1})" } ?: ""
+            sb.append("- ").append(n.content).append(page).append("\n")
+        }
+        sb.append("\n")
+    }
+    if (highlights.isNotEmpty()) {
+        sb.append("## Highlights\n\n")
+        for (h in highlights.sortedBy { it.pageIndex }) {
+            sb.append("> ").append(h.selectedText ?: "").append("\n\n")
+            h.note?.takeIf { it.isNotBlank() }?.let { sb.append("Comment: ").append(it).append("\n") }
+            sb.append("— page ").append(h.pageIndex + 1).append("\n\n")
+        }
+    }
+    return sb.toString()
 }

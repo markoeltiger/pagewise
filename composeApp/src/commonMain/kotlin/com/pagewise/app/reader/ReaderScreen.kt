@@ -137,6 +137,12 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                 }.getOrDefault(emptyList())
             }
         }
+        // Evict far-away pages so large documents don't grow memory without bound
+        // (PW-024). Structured concurrency cancels the loop when the viewport moves
+        // between page renders; PDFBox itself is not interruptible mid-page.
+        val keep = (currentPage.value - 4)..(currentPage.value + 4)
+        pages.keys.filter { it !in keep }.forEach { pages.remove(it) }
+        spans.keys.filter { it !in keep }.forEach { spans.remove(it) }
     }
 
     fun toggleHighlight(span: PdfTextSpan, page: Int) {
