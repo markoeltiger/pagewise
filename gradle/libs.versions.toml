@@ -14,6 +14,7 @@ kotlinx-coroutines = "1.11.0"
 kotlinx-serialization = "1.9.0"
 kotlinx-datetime = "0.7.1"
 koin = "4.1.0"
+androidx-activity = "1.10.1"
 # room = "TODO-verify"        # M2 (PW-013): Room KMP for Android + JVM
 # ktor = "TODO-verify"        # M5 (PW-032+): networking
 # supabase-kt = "TODO-verify" # M5 (PW-032+): Supabase client
@@ -24,6 +25,7 @@ kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-cor
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 kotlinx-datetime = { group = "org.jetbrains.kotlinx", name = "kotlinx-datetime", version.ref = "kotlinx-datetime" }
 koin-core = { group = "io.insert-koin", name = "koin-core", version.ref = "koin" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "androidx-activity" }
 kotlin-test = { group = "org.jetbrains.kotlin", name = "kotlin-test", version.ref = "kotlin" }
 
 [plugins]
@@ -33,3 +35,4 @@ android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "compose-multiplatform" }
 compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+
