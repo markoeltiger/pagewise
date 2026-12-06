@@ -17,6 +17,7 @@ import com.pagewise.app.di.platformModule
 import com.pagewise.app.library.LibraryScreen
 import com.pagewise.app.notebook.NotebookScreen
 import com.pagewise.app.reader.ReaderScreen
+import com.pagewise.app.settings.SettingsScreen
 import com.pagewise.app.navigation.Destination
 import com.pagewise.app.theme.*
 import com.pagewise.app.ui.AppIcons
@@ -54,7 +55,7 @@ fun App(initialBookId: String? = null) {
                                 openBookId = id
                                 current = Destination.Reader
                             })
-                        current == Destination.Settings -> Placeholder("Settings")
+                        current == Destination.Settings -> SettingsScreen()
                         else -> Placeholder("Open a book to start reading.")
                     }
                 }
