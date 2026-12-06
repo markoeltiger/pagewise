@@ -43,6 +43,7 @@ interface NoteRepository {
 
 interface AnnotationRepository {
     fun observeAnnotations(bookId: String): Flow<List<Annotation>>
+    fun observeAll(): Flow<List<Annotation>>
     suspend fun create(annotation: Annotation)
     suspend fun update(annotation: Annotation)
     suspend fun delete(id: String)

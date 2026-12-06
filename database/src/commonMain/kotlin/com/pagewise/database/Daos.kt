@@ -41,6 +41,9 @@ interface AnnotationDao {
     @Query("SELECT * FROM annotations WHERE bookId = :bookId ORDER BY pageIndex, createdAtEpochMs")
     fun observeForBook(bookId: String): Flow<List<AnnotationEntity>>
 
+    @Query("SELECT * FROM annotations ORDER BY updatedAtEpochMs DESC")
+    fun observeAll(): Flow<List<AnnotationEntity>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(annotation: AnnotationEntity)
 

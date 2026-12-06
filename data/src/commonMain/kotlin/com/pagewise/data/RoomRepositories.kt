@@ -54,6 +54,9 @@ class RoomAnnotationRepository(private val db: PagewiseDatabase) : AnnotationRep
     override fun observeAnnotations(bookId: String): Flow<List<Annotation>> =
         db.annotationDao().observeForBook(bookId).map { list -> list.map { it.toDomain() } }
 
+    override fun observeAll(): Flow<List<Annotation>> =
+        db.annotationDao().observeAll().map { list -> list.map { it.toDomain() } }
+
     override suspend fun create(annotation: Annotation) = db.annotationDao().upsert(annotation.toEntity())
 
     override suspend fun update(annotation: Annotation) = db.annotationDao().upsert(annotation.toEntity())

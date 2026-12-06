@@ -15,7 +15,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.pagewise.app.newId
 import com.pagewise.app.theme.*
+import com.pagewise.core.model.Annotation
 import com.pagewise.core.model.Note
+import com.pagewise.core.repository.AnnotationRepository
 import com.pagewise.core.repository.BookRepository
 import com.pagewise.core.repository.NoteRepository
 import kotlin.time.Clock
@@ -30,7 +32,10 @@ import org.koin.compose.koinInject
 fun NotebookScreen(onOpenBook: (String) -> Unit) {
     val books = koinInject<BookRepository>()
     val notes = koinInject<NoteRepository>()
+    val annotations = koinInject<AnnotationRepository>()
     val scope = rememberCoroutineScope()
+    val allHighlights by annotations.observeAll().collectAsState(initial = emptyList())
+    var showHighlights by remember { mutableStateOf(false) }
 
     val bookList by books.observeBooks().collectAsState(initial = emptyList())
     var selectedBookId by remember { mutableStateOf<String?>(null) }
@@ -70,6 +75,25 @@ fun NotebookScreen(onOpenBook: (String) -> Unit) {
             }
         }
         Spacer(Modifier.height(Spacing.md))
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            listOf("Notes", "Highlights").forEachIndexed { i, label ->
+                val active = showHighlights == (i == 1)
+                Box(
+                    Modifier.clip(RoundedCornerShape(Corners.pill))
+                        .background(if (active) Ink.copy(alpha = 0.85f) else Ink.copy(alpha = 0.08f))
+                        .clickable { showHighlights = i == 1 }
+                        .padding(horizontal = Spacing.md, vertical = Spacing.sm),
+                ) {
+                    Text(label, color = if (active) Ivory else Ink,
+                        style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+        Spacer(Modifier.height(Spacing.md))
+        if (showHighlights) {
+            HighlightsList(allHighlights, bookList, onOpenBook)
+            return@Column
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             AppPrimaryButton(text = "New note", onClick = {
                 val id = bookId ?: return@AppPrimaryButton
@@ -179,6 +203,41 @@ private fun NoteCard(
                         "Delete", color = InkSecondary, style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.clip(RoundedCornerShape(6.dp))
                             .clickable { onDelete(note.id) }.padding(6.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Unified highlights across every book (PW-030): text, source book, page, jump-in. */
+@Composable
+private fun HighlightsList(
+    highlights: List<Annotation>,
+    books: List<com.pagewise.core.model.Book>,
+    onOpenBook: (String) -> Unit,
+) {
+    if (highlights.isEmpty()) {
+        Text("No highlights yet. Tap a line while reading to highlight it.", color = InkSecondary)
+        return
+    }
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        items(highlights.size) { i ->
+            val h = highlights[i]
+            val book = books.firstOrNull { it.id == h.bookId }
+            AppCard(Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.padding(Spacing.md)
+                        .clickable { onOpenBook(h.bookId) },
+                ) {
+                    Text(
+                        h.selectedText ?: "(${h.type.name.lowercase()})",
+                        color = Ink, style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Spacer(Modifier.height(Spacing.xs))
+                    Text(
+                        "${book?.title ?: "Unknown book"} · page ${h.pageIndex + 1}",
+                        color = MutedGold, style = MaterialTheme.typography.labelMedium,
                     )
                 }
             }

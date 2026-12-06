@@ -54,6 +54,7 @@ class InMemoryAnnotationRepository : AnnotationRepository {
     private val items = MutableStateFlow<List<Annotation>>(emptyList())
     override fun observeAnnotations(bookId: String): Flow<List<Annotation>> =
         MutableStateFlow(items.value.filter { it.bookId == bookId })
+    override fun observeAll(): Flow<List<Annotation>> = items
     override suspend fun create(annotation: Annotation) { items.value = items.value + annotation }
     override suspend fun update(annotation: Annotation) {
         items.value = items.value.map { if (it.id == annotation.id) annotation else it }
