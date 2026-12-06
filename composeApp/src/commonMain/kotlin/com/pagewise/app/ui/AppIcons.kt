@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
-import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
 /**
@@ -17,10 +16,10 @@ object AppIcons {
         ImageVector.Builder(
             name = name, defaultWidth = 24.dp, defaultHeight = 24.dp,
             viewportWidth = 24f, viewportHeight = 24f,
-        ).path(
-            fill = SolidColor(Color.Black),
-            pathFillType = PathFillType.NonZero,
+        ).addPath(
             pathData = addPathNodes(data),
+            pathFillType = PathFillType.NonZero,
+            fill = SolidColor(Color.Black),
         ).build()
 
     val Home = icon("Home", "M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z")
