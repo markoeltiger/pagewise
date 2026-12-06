@@ -23,15 +23,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pagewise.app.decodeImageBitmap
 import com.pagewise.app.deviceId
+import com.pagewise.app.newId
 import com.pagewise.app.theme.*
 import com.pagewise.app.ui.AppIcons
+import com.pagewise.core.model.Annotation
+import com.pagewise.core.model.AnnotationType
 import com.pagewise.core.model.Book
 import com.pagewise.core.model.ReadingProgress
+import com.pagewise.core.repository.AnnotationRepository
 import com.pagewise.core.repository.BookRepository
 import com.pagewise.core.repository.ReadingProgressRepository
 import com.pagewise.pdf.PdfDocument
 import com.pagewise.pdf.PdfOutlineItem
 import com.pagewise.pdf.PdfSource
+import com.pagewise.pdf.PdfTextSpan
 import com.pagewise.pdf.platformPdfEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -48,7 +53,9 @@ import org.koin.compose.koinInject
 fun ReaderScreen(bookId: String, onClose: () -> Unit) {
     val books = koinInject<BookRepository>()
     val progress = koinInject<ReadingProgressRepository>()
+    val annotationsRepo = koinInject<AnnotationRepository>()
     val scope = rememberCoroutineScope()
+    val annotations by annotationsRepo.observeAnnotations(bookId).collectAsState(initial = emptyList())
 
     var book by remember { mutableStateOf<Book?>(null) }
     var doc by remember { mutableStateOf<PdfDocument?>(null) }
@@ -56,6 +63,7 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
     val pages = remember { mutableStateMapOf<Int, ImageBitmap>() }
+    val spans = remember { mutableStateMapOf<Int, List<PdfTextSpan>>() }
     var restored by remember { mutableStateOf(false) }
 
     LaunchedEffect(bookId) {
@@ -105,12 +113,38 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
         )
     }
 
-    // Render the pages around the viewport.
+    // Render the pages around the viewport, and load their text layer.
     LaunchedEffect(currentPage.value, d) {
         for (page in (currentPage.value - 1)..(currentPage.value + 2)) {
             if (page in 0 until d.pageCount && !pages.containsKey(page)) {
                 val png = withContext(Dispatchers.Default) { d.renderPagePng(page, 1.5f) }
                 pages[page] = decodeImageBitmap(png)
+            }
+            if (page in 0 until d.pageCount && !spans.containsKey(page)) {
+                spans[page] = runCatching {
+                    withContext(Dispatchers.Default) { d.textSpans(page) }
+                }.getOrDefault(emptyList())
+            }
+        }
+    }
+
+    fun toggleHighlight(span: PdfTextSpan, page: Int) {
+        val existing = annotations.firstOrNull { a ->
+            a.pageIndex == page && a.selectedText == span.text
+        }
+        scope.launch {
+            if (existing != null) {
+                annotationsRepo.delete(existing.id)
+            } else {
+                val now = Clock.System.now()
+                annotationsRepo.create(
+                    Annotation(
+                        id = newId("hl"), bookId = bookId, pageIndex = page,
+                        type = AnnotationType.HIGHLIGHT, selectedText = span.text,
+                        color = "#E8A33D", note = null, bounds = listOf(span.bounds),
+                        createdAt = now, updatedAt = now,
+                    )
+                )
             }
         }
     }
@@ -132,11 +166,42 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                     items(d.pageCount) { page ->
                         val image = pages[page]
                         if (image != null) {
-                            Image(
-                                bitmap = image, contentDescription = "Page ${page + 1}",
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                                contentScale = ContentScale.FillWidth,
-                            )
+                            Box(
+                                Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                                    .aspectRatio(image.width.toFloat() / image.height.toFloat()),
+                            ) {
+                                Image(
+                                    bitmap = image, contentDescription = "Page ${page + 1}",
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.FillBounds,
+                                )
+                                // Persisted highlights.
+                                BoxWithConstraints(Modifier.fillMaxSize()) {
+                                    val w = maxWidth
+                                    val h = maxHeight
+                                    for (a in annotations.filter { it.pageIndex == page }) {
+                                        for (b in a.bounds) {
+                                            Box(
+                                                Modifier
+                                                    .offset(x = w * b.left, y = h * b.top)
+                                                    .width(w * (b.right - b.left))
+                                                    .height(h * (b.bottom - b.top))
+                                                    .background(MutedGold.copy(alpha = 0.35f)),
+                                            )
+                                        }
+                                    }
+                                    // Tap a text line to toggle its highlight.
+                                    for (span in spans[page].orEmpty()) {
+                                        Box(
+                                            Modifier
+                                                .offset(x = w * span.bounds.left, y = h * span.bounds.top)
+                                                .width(w * (span.bounds.right - span.bounds.left))
+                                                .height(h * (span.bounds.bottom - span.bounds.top))
+                                                .clickable { toggleHighlight(span, page) },
+                                        )
+                                    }
+                                }
+                            }
                         } else {
                             Box(
                                 Modifier.fillMaxWidth().height(800.dp).padding(vertical = 8.dp)
