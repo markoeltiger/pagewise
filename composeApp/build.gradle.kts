@@ -50,6 +50,9 @@ kotlin {
             implementation(project(":database"))
             implementation(project(":pdf"))
         }
+        wasmJsMain.dependencies {
+            implementation(project(":pdf"))
+        }
     }
 }
 
