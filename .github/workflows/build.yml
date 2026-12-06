@@ -18,7 +18,7 @@ jobs:
       - name: Common tests
         run: ./gradlew :core:allTests :sync:allTests --continue
       - name: Desktop (JVM) build
-        run: ./gradlew :composeApp:compileKotlinJvm
+        run: ./gradlew :composeApp:compileKotlinDesktop
       - name: Android build
         run: ./gradlew :composeApp:assembleDebug
       - name: Web (Wasm) compilation
