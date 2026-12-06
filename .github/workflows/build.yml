@@ -43,7 +43,7 @@ jobs:
       - name: Launch under Xvfb, seed the PDF, screenshot the library
         run: |
           xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
-            JDK_JAVA_OPTIONS="-Dpagewise.seedPdf=/tmp/sample.pdf"               ./composeApp/build/compose/binaries/main/app/Pagewise/bin/Pagewise &
+            PAGEWISE_SEED_PDF=/tmp/sample.pdf               ./composeApp/build/compose/binaries/main/app/Pagewise/bin/Pagewise &
             APP=$!
             sleep 45
             scrot /tmp/pagewise-reader.png
