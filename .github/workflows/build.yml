@@ -23,3 +23,29 @@ jobs:
         run: ./gradlew :composeApp:assembleDebug
       - name: Web (Wasm) compilation
         run: ./gradlew :composeApp:compileKotlinWasmJs
+
+  screenshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb scrot
+      - name: Build desktop app
+        run: ./gradlew :composeApp:createDistributable
+      - name: Launch under Xvfb and screenshot
+        run: |
+          xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
+            ./composeApp/build/compose/binaries/main/app/Pagewise/bin/Pagewise &
+            APP=$!
+            sleep 30
+            scrot /tmp/pagewise.png
+            kill $APP || true
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pagewise-screenshot
+          path: /tmp/pagewise.png
