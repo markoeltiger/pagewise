@@ -37,13 +37,13 @@ jobs:
       - name: Build desktop app
         run: ./gradlew :composeApp:createDistributable
       - name: Download a sample PDF
-        run: curl -fsSL https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf -o /tmp/sample.pdf
+        run: curl -fsSL https://www.africau.edu/images/default/sample.pdf -o /tmp/sample.pdf
       - name: Inspect launcher script
         run: head -60 ./composeApp/build/compose/binaries/main/app/Pagewise/bin/Pagewise
       - name: Launch under Xvfb, seed the PDF, screenshot the library
         run: |
           xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
-            PAGEWISE_SEED_PDF=/tmp/sample.pdf               ./composeApp/build/compose/binaries/main/app/Pagewise/bin/Pagewise &
+            PAGEWISE_SEED_PDF=/tmp/sample.pdf PAGEWISE_SEED_PROGRESS=2               ./composeApp/build/compose/binaries/main/app/Pagewise/bin/Pagewise &
             APP=$!
             sleep 45
             scrot /tmp/pagewise-reader.png

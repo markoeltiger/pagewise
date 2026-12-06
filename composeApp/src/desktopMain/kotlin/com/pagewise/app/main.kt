@@ -5,9 +5,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.pagewise.core.model.ReadingProgress
 import com.pagewise.data.DesktopBookImport
 import com.pagewise.data.RoomBookRepository
+import com.pagewise.data.RoomReadingProgressRepository
 import com.pagewise.database.createDatabase
+import kotlin.time.Clock
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -22,6 +25,17 @@ fun main() {
             try {
                 val importer = DesktopBookImport(RoomBookRepository(db))
                 openBookId = importer.import(path).book.id
+                // CI hook: PAGEWISE_SEED_PROGRESS=2 pre-saves a position so a
+                // screenshot can verify progress restore after reopening.
+                System.getenv("PAGEWISE_SEED_PROGRESS")?.toIntOrNull()?.let { page ->
+                    RoomReadingProgressRepository(db).saveProgress(
+                        ReadingProgress(
+                            bookId = openBookId!!, deviceId = deviceId(),
+                            pageIndex = page - 1, scrollOffset = 0f, zoomScale = 1f,
+                            updatedAt = Clock.System.now(),
+                        )
+                    )
+                }
             } finally {
                 db.close()
             }
