@@ -6,13 +6,18 @@ import android.provider.OpenableColumns
 import com.pagewise.core.model.Book
 import com.pagewise.core.repository.BookImportInput
 import com.pagewise.core.repository.BookRepository
+import com.pagewise.sync.BookUploadService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.MessageDigest
 
 /** Android PDF import (PW-014): copies the picked document into app storage. */
-class AndroidBookImport(private val context: Context, private val books: BookRepository) {
+class AndroidBookImport(
+    private val context: Context,
+    private val books: BookRepository,
+    private val uploads: BookUploadService? = null,
+) {
 
     data class Result(val book: Book, val duplicate: Boolean)
 
@@ -43,6 +48,7 @@ class AndroidBookImport(private val context: Context, private val books: BookRep
             BookImportInput(title = displayName, author = author, description = null,
                 fileId = dest.absolutePath, fileHash = hash)
         )
+        uploads?.schedule(book.id, book.fileId, hash)
         Result(book, duplicate)
     }
 

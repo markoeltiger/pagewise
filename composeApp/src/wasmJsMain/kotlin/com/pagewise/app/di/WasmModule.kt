@@ -1,5 +1,6 @@
 package com.pagewise.app.di
 
+import com.pagewise.app.idb.IdbBookFileSource
 import com.pagewise.app.idb.IdbStore
 import com.pagewise.app.idb.idbGet
 import com.pagewise.app.idb.idbJson
@@ -19,6 +20,7 @@ import com.pagewise.core.repository.CollectionRepository
 import com.pagewise.core.repository.BookRepository
 import com.pagewise.core.repository.NoteRepository
 import com.pagewise.core.repository.ReadingProgressRepository
+import com.pagewise.sync.BookFileSource
 import com.pagewise.sync.CursorStore
 import com.pagewise.sync.DeviceIdProvider
 import com.pagewise.sync.LocalStorageDeviceIdProvider
@@ -159,4 +161,5 @@ actual val platformModule = module {
     single<CursorStore> { InMemoryCursorStore() }
     single<SessionStorage> { LocalStorageSessionStorage() }
     single<DeviceIdProvider> { LocalStorageDeviceIdProvider() }
+    single<BookFileSource> { IdbBookFileSource() }
 }

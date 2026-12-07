@@ -3,6 +3,7 @@ package com.pagewise.data
 import com.pagewise.core.model.Book
 import com.pagewise.core.repository.BookImportInput
 import com.pagewise.core.repository.BookRepository
+import com.pagewise.sync.BookUploadService
 import java.io.File
 import java.security.MessageDigest
 
@@ -11,7 +12,10 @@ import java.security.MessageDigest
  * library directory, then persist metadata. Covers and page counts arrive with
  * the PDF engine (PW-018+).
  */
-class DesktopBookImport(private val books: BookRepository) {
+class DesktopBookImport(
+    private val books: BookRepository,
+    private val uploads: BookUploadService? = null,
+) {
 
     private val libraryDir = File(System.getProperty("user.home"), ".pagewise/books").apply { mkdirs() }
 
@@ -33,6 +37,7 @@ class DesktopBookImport(private val books: BookRepository) {
                 fileId = dest.absolutePath, fileHash = hash,
             )
         )
+        uploads?.schedule(book.id, book.fileId, hash)
         return Result(book, duplicate)
     }
 

@@ -18,6 +18,7 @@ import com.pagewise.database.PagewiseDatabase
 import com.pagewise.database.createDatabase
 import com.pagewise.database.initDatabase
 import com.pagewise.data.RoomOutboxStore
+import com.pagewise.sync.BookFileSource
 import com.pagewise.sync.CursorStore
 import com.pagewise.sync.DeviceIdProvider
 import com.pagewise.sync.FileDeviceIdProvider
@@ -46,7 +47,7 @@ actual val platformModule = module {
     single<NoteRepository> { RoomNoteRepository(get()) }
     single<BookmarkRepository> { RoomBookmarkRepository(get()) }
     single<CollectionRepository> { RoomCollectionRepository(get()) }
-    single { AndroidBookImport(AndroidContextHolder.context, get()) }
+    single { AndroidBookImport(AndroidContextHolder.context, get(), get()) }
     single<OutboxStore> { RoomOutboxStore(get()) }
     single<CursorStore> { InMemoryCursorStore() }
     single<SessionStorage> {
@@ -54,5 +55,8 @@ actual val platformModule = module {
     }
     single<DeviceIdProvider> {
         FileDeviceIdProvider(java.io.File(AndroidContextHolder.context.filesDir, "pagewise-device-id"))
+    }
+    single<BookFileSource> {
+        BookFileSource { fileId -> runCatching { java.io.File(fileId).readBytes() }.getOrNull() }
     }
 }

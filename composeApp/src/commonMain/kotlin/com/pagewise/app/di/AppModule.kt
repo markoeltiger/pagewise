@@ -11,6 +11,8 @@ import com.pagewise.sync.RemoteChange
 import com.pagewise.sync.RemoteChangeApplier
 import com.pagewise.sync.SyncEngine
 import com.pagewise.sync.auth.AuthApi
+import com.pagewise.sync.BookUploadService
+import com.pagewise.sync.storage.StorageApi
 import com.pagewise.sync.auth.SupabaseConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -44,6 +46,10 @@ val appModule = module {
             accessToken = { get<AuthApi>().requireAccessToken() },
             ownerId = { get<AuthApi>().currentSession?.user?.id },
         )
+    }
+    single { StorageApi(get(), accessToken = { get<AuthApi>().requireAccessToken() }) }
+    single {
+        BookUploadService(get(), get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default))
     }
     single {
         SyncEngine(

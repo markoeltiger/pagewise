@@ -105,6 +105,16 @@ window.pagewiseDeviceId = () => {
   return id;
 };
 window.pagewisePickPdf = () => window.pagewiseFiles.pickAndStore();
+window.pagewiseFileBase64 = async (hash) => {
+  const buf = await window.pagewiseIdb.get("files", hash);
+  if (!buf) return null;
+  const bytes = new Uint8Array(buf);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(bin);
+};
 window.pagewiseDownload = (name, text) => window.pagewiseFiles.download(name, text);
 window.idbGet = (s, k) => window.pagewiseIdb.get(s, k);
 window.idbGetAllRaw = (s) => window.pagewiseIdb.getAll(s);

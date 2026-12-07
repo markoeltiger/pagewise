@@ -5,6 +5,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import com.pagewise.app.idb.idbJson
 import com.pagewise.core.repository.BookImportInput
 import com.pagewise.core.repository.BookRepository
+import com.pagewise.sync.BookUploadService
 import kotlin.js.JsAny
 import kotlin.js.Promise
 import kotlinx.coroutines.await
@@ -28,6 +29,7 @@ private external fun pagewisePickPdf(): Promise<JsAny?>
 @Composable
 actual fun rememberPdfImport(onImported: (String) -> Unit): () -> Unit {
     val books = koinInject<BookRepository>()
+    val uploads = koinInject<BookUploadService>()
     val scope = rememberCoroutineScope()
     return {
         scope.launch {
@@ -46,6 +48,7 @@ actual fun rememberPdfImport(onImported: (String) -> Unit): () -> Unit {
                     fileId = picked.hash, fileHash = picked.hash,
                 )
             )
+            uploads.schedule(book.id, book.fileId, picked.hash)
             onImported(book.title)
         }
     }
