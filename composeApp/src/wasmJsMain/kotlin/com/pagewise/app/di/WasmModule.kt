@@ -27,6 +27,8 @@ import com.pagewise.sync.LocalStorageDeviceIdProvider
 import com.pagewise.sync.InMemoryCursorStore
 import com.pagewise.sync.InMemoryOutboxStore
 import com.pagewise.sync.OutboxStore
+import com.pagewise.sync.RemoteChange
+import com.pagewise.sync.RemoteChangeApplier
 import com.pagewise.sync.auth.LocalStorageSessionStorage
 import com.pagewise.sync.auth.SessionStorage
 import kotlin.js.JsAny
@@ -158,6 +160,12 @@ actual val platformModule = module {
     single<BookmarkRepository> { IdbBookmarkRepository() }
     single<CollectionRepository> { IdbCollectionRepository() }
     single<OutboxStore> { InMemoryOutboxStore() }
+    // Web stays local-only until the web sync milestone; downloads are inert.
+    single<RemoteChangeApplier> {
+        object : RemoteChangeApplier {
+            override suspend fun apply(changes: List<RemoteChange>) = Unit
+        }
+    }
     single<CursorStore> { InMemoryCursorStore() }
     single<SessionStorage> { LocalStorageSessionStorage() }
     single<DeviceIdProvider> { LocalStorageDeviceIdProvider() }

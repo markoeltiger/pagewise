@@ -7,8 +7,6 @@ import com.pagewise.sync.DeviceIdProvider
 import com.pagewise.sync.ChangeDownloader
 import com.pagewise.sync.OutboxUploader
 import com.pagewise.sync.PostgRestTransport
-import com.pagewise.sync.RemoteChange
-import com.pagewise.sync.RemoteChangeApplier
 import com.pagewise.sync.SyncEngine
 import com.pagewise.sync.auth.AuthApi
 import com.pagewise.sync.BookUploadService
@@ -18,11 +16,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.koin.dsl.module
-
-private val noopApplier = object : RemoteChangeApplier {
-    // Real DB application lands with the sync adapters; downloads are inert until then.
-    override suspend fun apply(changes: List<RemoteChange>) = Unit
-}
 
 /**
  * Shared Koin module (PW-009, ADR-0005). Repositories come from platformModule;
@@ -55,7 +48,7 @@ val appModule = module {
         SyncEngine(
             uploader = OutboxUploader(get(), get<PostgRestTransport>()),
             downloader = ChangeDownloader(
-                get<PostgRestTransport>(), get(), noopApplier,
+                get<PostgRestTransport>(), get(), get(),
                 deviceId = get<DeviceIdProvider>().deviceId(),
                 accessToken = { get<AuthApi>().requireAccessToken() },
             ),
