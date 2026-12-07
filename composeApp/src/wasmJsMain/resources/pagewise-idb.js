@@ -5,11 +5,11 @@ window.pagewiseIdb = (() => {
   function open() {
     if (!dbp) {
       dbp = new Promise((resolve, reject) => {
-        const req = indexedDB.open("pagewise", 1);
+        const req = indexedDB.open("pagewise", 2);
         req.onupgradeneeded = () => {
           const db = req.result;
           ["books", "progress", "annotations", "notes", "bookmarks",
-           "collections", "links", "files"].forEach((n) => {
+           "collections", "links", "files", "outbox", "cursors"].forEach((n) => {
             if (!db.objectStoreNames.contains(n)) db.createObjectStore(n);
           });
         };
