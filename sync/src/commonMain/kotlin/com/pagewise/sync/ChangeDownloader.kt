@@ -1,6 +1,6 @@
 package com.pagewise.sync
 
-import kotlinx.datetime.Clock
+import kotlin.time.Clock
 import kotlinx.datetime.Instant
 
 /** Persists the per-device download cursor (PW-037). */
