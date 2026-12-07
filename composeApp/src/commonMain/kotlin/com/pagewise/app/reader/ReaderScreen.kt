@@ -142,6 +142,8 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
             if (page in 0 until d.pageCount && !spans.containsKey(page)) {
                 spans[page] = runCatching {
                     withContext(Dispatchers.Default) { d.textSpans(page) }
+                }.onSuccess {
+                    println("Pagewise: textSpans(page $page) loaded ${it.size} spans")
                 }.onFailure {
                     println("Pagewise: textSpans(page $page) failed: ${it.message}")
                 }.getOrDefault(emptyList())
@@ -157,6 +159,7 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
     }
 
     fun toggleHighlight(span: PdfTextSpan, page: Int) {
+        println("Pagewise: toggleHighlight page=$page text='${span.text.take(30)}'")
         val existing = annotations.firstOrNull { a ->
             a.pageIndex == page && a.selectedText == span.text
         }
