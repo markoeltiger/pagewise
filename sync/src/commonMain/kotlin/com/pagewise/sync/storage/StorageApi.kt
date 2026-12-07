@@ -95,7 +95,7 @@ class StorageApi(
                 header("apikey", config.publishableKey)
                 header(HttpHeaders.Authorization, "Bearer ${accessToken()}")
                 contentType(ContentType.Application.Json)
-                setBody("{"prefix": "$ownerId/", "limit": 1000}")
+                setBody("""{"prefix": "$ownerId/", "limit": 1000}""")
             }
         } catch (t: Throwable) {
             return null
