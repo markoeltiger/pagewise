@@ -25,7 +25,7 @@ import com.pagewise.sync.LocalStorageDeviceIdProvider
 import com.pagewise.sync.InMemoryCursorStore
 import com.pagewise.sync.InMemoryOutboxStore
 import com.pagewise.sync.OutboxStore
-import com.pagewise.sync.auth.InMemorySessionStorage
+import com.pagewise.sync.auth.LocalStorageSessionStorage
 import com.pagewise.sync.auth.SessionStorage
 import kotlin.js.JsAny
 import kotlin.js.Promise
@@ -155,9 +155,8 @@ actual val platformModule = module {
     single<NoteRepository> { IdbNoteRepository() }
     single<BookmarkRepository> { IdbBookmarkRepository() }
     single<CollectionRepository> { IdbCollectionRepository() }
-    // Web session persistence (localStorage) lands later; in-memory for now.
     single<OutboxStore> { InMemoryOutboxStore() }
     single<CursorStore> { InMemoryCursorStore() }
-    single<SessionStorage> { InMemorySessionStorage() }
+    single<SessionStorage> { LocalStorageSessionStorage() }
     single<DeviceIdProvider> { LocalStorageDeviceIdProvider() }
 }
