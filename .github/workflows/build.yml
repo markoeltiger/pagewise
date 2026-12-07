@@ -59,6 +59,23 @@ jobs:
             cat composeApp/build/compose/logs/createDistributableImpl/jpackage-*-err.txt 2>/dev/null || true
             exit 1
           }
+      - name: Ad-hoc sign the app (free, no Apple developer account)
+        run: |
+          set -x
+          DMG=$(ls composeApp/build/compose/binaries/main/dmg/*.dmg | head -1)
+          W=$(mktemp -d)
+          MNT=$(mktemp -d)
+          hdiutil attach "$DMG" -mountpoint "$MNT" -nobrowse -quiet || exit 0
+          APP=$(ls -d "$MNT"/*.app | head -1)
+          cp -R "$APP" "$W/"
+          hdiutil detach "$MNT" -quiet
+          NAME=$(basename "$APP")
+          codesign --force --deep -s - "$W/$NAME" || exit 0
+          codesign --verify --deep --strict "$W/$NAME" || exit 0
+          ln -s /Applications "$W/Applications"
+          rm "$DMG"
+          hdiutil create -volname Pagewise -srcfolder "$W" -ov -format UDZO "$DMG"
+        continue-on-error: true
       - uses: actions/upload-artifact@v4
         with:
           name: pagewise-mac-dmg

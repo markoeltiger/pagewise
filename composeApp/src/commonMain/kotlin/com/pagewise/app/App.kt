@@ -45,6 +45,15 @@ fun App(initialBookId: String? = null) {
                 // Storage reconciliation (PW-035): Room-based on desktop/Android,
                 // IndexedDB-based on web.
                 runCatching { koin.get<PostSyncTask>() }.getOrNull()?.trigger()
+                // Keep syncing: local writes only enqueue to the outbox, so flush and
+                // pull on a short cadence while a session exists.
+                while (true) {
+                    kotlinx.coroutines.delay(10_000)
+                    if (auth.currentSession != null) {
+                        runCatching { syncEngine.syncNow() }
+                        runCatching { koin.get<PostSyncTask>() }.getOrNull()?.trigger()
+                    }
+                }
             }
             var current by remember {
                 mutableStateOf(if (initialBookId != null) Destination.Reader else Destination.Library)

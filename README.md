@@ -52,3 +52,12 @@ first real build, and PW-011 is the Compose Wasm browser validation gate.
 
 [AGPL-3.0](LICENSE). The core application will always remain open source and
 independently useful without a hosted subscription.
+
+
+## Opening the Mac build (unsigned)
+
+The nightly DMG is ad-hoc signed, not notarized (no paid Apple developer account), so macOS Gatekeeper warns that it cannot verify the app. To open it:
+
+1. Drag Pagewise into Applications.
+2. Try to open it once, then go to System Settings > Privacy & Security and click **Open Anyway**.
+3. Or run `xattr -cr /Applications/Pagewise.app` in Terminal and open it again.
