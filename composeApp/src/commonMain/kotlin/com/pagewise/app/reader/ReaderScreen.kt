@@ -370,7 +370,14 @@ private fun HighlightCommentDialog(
 private val HighlightColors = listOf("#E8A33D", "#C4552D", "#7A9E7E", "#5B8DB8")
 
 private fun parseHighlightColor(hex: String): Color = runCatching {
-    Color(("FF" + hex.removePrefix("#")).toULong(16))
+    val rgb = hex.removePrefix("#").toInt(16)
+    // Color(Int) takes ARGB. (The ULong overload is a packed value with an
+    // embedded color space id, which blew up as IndexOutOfBounds on web.)
+    Color(
+        red = ((rgb shr 16) and 0xFF) / 255f,
+        green = ((rgb shr 8) and 0xFF) / 255f,
+        blue = (rgb and 0xFF) / 255f,
+    )
 }.getOrDefault(MutedGold)
 
 @Composable
