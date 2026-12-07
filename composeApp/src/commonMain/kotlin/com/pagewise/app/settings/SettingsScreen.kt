@@ -7,8 +7,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import com.pagewise.app.theme.*
+import com.pagewise.sync.SyncEngine
+import org.koin.compose.koinInject
 
 /** Settings (PW-008 navigation destination). Preferences land with M3+; sync with M5. */
 @Composable
@@ -23,8 +27,10 @@ fun SettingsScreen() {
         Section("Appearance") {
             Row2("Theme", "Follows the system; dark theme foundations are in place.")
         }
-        Section("Storage") {
-            Row2("Books and database", "Stored locally on this device. Cloud sync arrives with M5.")
+        Section("Sync") {
+            val engine = koinInject<SyncEngine>()
+            val status by engine.status.collectAsState()
+            SyncStatusIndicator(status, onRetry = engine::retry)
         }
         Section("About") {
             Row2("Pagewise", "v0.1.0 · AGPL-3.0 · github.com/markoeltiger/pagewise")

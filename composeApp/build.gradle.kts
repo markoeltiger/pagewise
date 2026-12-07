@@ -28,6 +28,7 @@ kotlin {
             implementation(compose.ui)
             implementation(compose.components.resources)
             implementation(project(":core"))
+            implementation(project(":sync"))
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.datetime)
             implementation(libs.kotlinx.serialization.json)
