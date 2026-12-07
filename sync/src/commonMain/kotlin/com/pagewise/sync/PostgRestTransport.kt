@@ -123,7 +123,7 @@ class PostgRestTransport(
                 entityType = entityType,
                 entityId = id,
                 payload = row,
-                deleted = row["deleted_at"]?.jsonPrimitive?.content != null,
+                deleted = row["deleted_at"]?.jsonPrimitive?.contentOrNull != null,
                 updatedAt = row[cursorColumn]?.jsonPrimitive?.content ?: "",
             )
         }
