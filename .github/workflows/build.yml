@@ -68,13 +68,19 @@ jobs:
           hdiutil attach "$DMG" -mountpoint "$MNT" -nobrowse -quiet || exit 0
           APP=$(ls -d "$MNT"/*.app | head -1)
           cp -R "$APP" "$W/"
-          hdiutil detach "$MNT" -quiet
+          hdiutil detach "$MNT" -quiet || hdiutil detach "$MNT" -force -quiet || true
+          sleep 3
           NAME=$(basename "$APP")
           codesign --force --deep -s - "$W/$NAME" || exit 0
           codesign --verify --deep --strict "$W/$NAME" || exit 0
           ln -s /Applications "$W/Applications"
-          rm "$DMG"
-          hdiutil create -volname Pagewise -srcfolder "$W" -ov -format UDZO "$DMG"
+          OUT="$(mktemp -d)/Pagewise-signed.dmg"
+          # Write to a temp path; only replace the original DMG if this succeeds.
+          if hdiutil create -volname Pagewise -srcfolder "$W" -ov -format UDZO "$OUT"; then
+            mv -f "$OUT" "$DMG"
+          else
+            echo "dmg re-create failed; keeping unsigned DMG"
+          fi
         continue-on-error: true
       - uses: actions/upload-artifact@v4
         with:
