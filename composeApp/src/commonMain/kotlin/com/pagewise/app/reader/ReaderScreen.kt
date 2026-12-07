@@ -3,6 +3,8 @@ package com.pagewise.app.reader
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -252,16 +254,25 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                                             )
                                         }
                                     }
-                                    // Tap a text line to toggle its highlight.
-                                    for (span in spans[page].orEmpty()) {
-                                        Box(
-                                            Modifier
-                                                .offset(x = w * span.bounds.left, y = h * span.bounds.top)
-                                                .width(w * (span.bounds.right - span.bounds.left))
-                                                .height(h * (span.bounds.bottom - span.bounds.top))
-                                                .clickable { toggleHighlight(span, page) },
-                                        )
-                                    }
+                                    // Tap a text line to toggle its highlight. One tap detector
+                                    // on the page maps the tap to page space (more reliable on
+                                    // Compose web than many small clickable boxes).
+                                    val wPx = constraints.maxWidth.toFloat()
+                                    val hPx = constraints.maxHeight.toFloat()
+                                    Box(
+                                        Modifier.fillMaxSize().pointerInput(page, spans[page]) {
+                                            detectTapGestures { pos ->
+                                                val nx = pos.x / wPx
+                                                val ny = pos.y / hPx
+                                                val hit = spans[page].orEmpty().firstOrNull {
+                                                    nx >= it.bounds.left && nx <= it.bounds.right &&
+                                                        ny >= it.bounds.top - 0.005f && ny <= it.bounds.bottom + 0.005f
+                                                }
+                                                println("Pagewise: page tap nx=$nx ny=$ny hit=${hit?.text?.take(20)}")
+                                                if (hit != null) toggleHighlight(hit, page)
+                                            }
+                                        },
+                                    )
                                 }
                             }
                             }
