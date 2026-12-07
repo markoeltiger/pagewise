@@ -105,3 +105,58 @@ jobs:
           path: |
             /tmp/pagewise.png
             /tmp/pagewise-reader.png
+
+  nightly:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [build, package-mac, package-web]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: pagewise-android-apk
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: pagewise-mac-dmg
+          path: dist
+      - name: Publish rolling nightly prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist && mv *.apk Pagewise-nightly.apk && mv *.dmg Pagewise-nightly-mac.dmg && cd ..
+          git tag -f nightly "$GITHUB_SHA"
+          git push -f origin nightly
+          NOTES="Rolling build of main (${GITHUB_SHA::8}). Android: install Pagewise-nightly.apk (allow unknown sources). Mac (Apple Silicon): open the DMG, drag to Applications, first launch right-click > Open (unsigned). Unreleased and may be rough."
+          if gh release view nightly >/dev/null 2>&1; then
+            gh release edit nightly --prerelease --notes "$NOTES" --title "Pagewise nightly"
+          else
+            gh release create nightly --prerelease --notes "$NOTES" --title "Pagewise nightly"
+          fi
+          gh release upload nightly dist/Pagewise-nightly.apk dist/Pagewise-nightly-mac.dmg --clobber
+
+  pages:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [package-web]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pagewise-web
+          path: site
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
