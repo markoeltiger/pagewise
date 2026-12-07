@@ -6,7 +6,6 @@ import com.pagewise.app.idb.idbJson
 import com.pagewise.core.repository.BookImportInput
 import com.pagewise.core.repository.BookRepository
 import kotlin.js.JsAny
-import kotlin.js.JsFun
 import kotlin.js.Promise
 import kotlinx.coroutines.await
 import kotlinx.coroutines.flow.first
@@ -19,8 +18,7 @@ private data class PickedFile(val hash: String, val name: String, val duplicate:
 
 // JS: opens the picker, SHA-256 hashes the PDF, stores bytes in IndexedDB,
 // resolves with a JSON string or null on cancel (pagewise-idb.js).
-@JsFun("() => window.pagewiseFiles.pickAndStore()")
-private external fun pickAndStore(): Promise<JsAny?>
+private external fun pagewisePickPdf(): Promise<JsAny?>
 
 /**
  * Browser PDF import (PW-014 web part): the file bytes live in the IndexedDB
@@ -33,7 +31,7 @@ actual fun rememberPdfImport(onImported: (String) -> Unit): () -> Unit {
     val scope = rememberCoroutineScope()
     return {
         scope.launch {
-            val raw = pickAndStore().await() as? String ?: return@launch
+            val raw = pagewisePickPdf().await() as? String ?: return@launch
             val picked = runCatching { idbJson.decodeFromString<PickedFile>(raw) }.getOrNull()
                 ?: return@launch
             val existing = books.observeBooks().first().firstOrNull { it.fileId == picked.hash }

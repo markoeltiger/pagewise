@@ -94,3 +94,19 @@ window.pagewiseFiles = {
     return true;
   },
 };
+
+// Flat globals for plain `external fun` declarations on the Kotlin/Wasm side.
+window.pagewiseDeviceId = () => {
+  let id = window.localStorage.getItem("pagewise_device_id");
+  if (!id) {
+    id = crypto.randomUUID();
+    window.localStorage.setItem("pagewise_device_id", id);
+  }
+  return id;
+};
+window.pagewisePickPdf = () => window.pagewiseFiles.pickAndStore();
+window.pagewiseDownload = (name, text) => window.pagewiseFiles.download(name, text);
+window.idbGet = (s, k) => window.pagewiseIdb.get(s, k);
+window.idbGetAllRaw = (s) => window.pagewiseIdb.getAll(s);
+window.idbPut = (s, k, v) => window.pagewiseIdb.put(s, k, v);
+window.idbDelete = (s, k) => window.pagewiseIdb.del(s, k);

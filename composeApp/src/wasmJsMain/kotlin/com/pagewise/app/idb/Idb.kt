@@ -2,7 +2,6 @@ package com.pagewise.app.idb
 
 import kotlin.js.JsAny
 import kotlin.js.JsArray
-import kotlin.js.JsFun
 import kotlin.js.Promise
 import kotlin.js.toList
 import kotlinx.coroutines.await
@@ -18,16 +17,12 @@ import kotlinx.serialization.json.Json
  * and promises, which keeps the wasm interop surface small.
  */
 
-@JsFun("(store, key) => window.pagewiseIdb.get(store, key)")
 internal external fun idbGet(store: String, key: String): Promise<JsAny?>
 
-@JsFun("(store) => window.pagewiseIdb.getAll(store)")
 internal external fun idbGetAllRaw(store: String): Promise<JsAny?>
 
-@JsFun("(store, key, value) => window.pagewiseIdb.put(store, key, value)")
 internal external fun idbPut(store: String, key: String, value: String): Promise<JsAny?>
 
-@JsFun("(store, key) => window.pagewiseIdb.del(store, key)")
 internal external fun idbDelete(store: String, key: String): Promise<JsAny?>
 
 internal val idbJson = Json { ignoreUnknownKeys = true }
