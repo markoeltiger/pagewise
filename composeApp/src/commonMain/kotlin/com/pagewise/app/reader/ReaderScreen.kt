@@ -241,7 +241,20 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                                 val pageWidth = maxWidth * zoom
                             Box(
                                 Modifier.width(pageWidth).padding(vertical = 8.dp)
-                                    .aspectRatio(image.width.toFloat() / image.height.toFloat()),
+                                    .aspectRatio(image.width.toFloat() / image.height.toFloat())
+                                    .pointerInput(page) {
+                                        println("Pagewise: tap detector installed page=$page size=$size")
+                                        detectTapGestures { pos ->
+                                            val nx = pos.x / size.width
+                                            val ny = pos.y / size.height
+                                            val hit = spans[page].orEmpty().firstOrNull {
+                                                nx >= it.bounds.left && nx <= it.bounds.right &&
+                                                    ny >= it.bounds.top - 0.005f && ny <= it.bounds.bottom + 0.005f
+                                            }
+                                            println("Pagewise: page tap nx=$nx ny=$ny hit=${hit?.text?.take(20)}")
+                                            if (hit != null) toggleHighlight(hit, page)
+                                        }
+                                    },
                             ) {
                                 Image(
                                     bitmap = image, contentDescription = "Page ${page + 1}",
@@ -263,26 +276,6 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                                             )
                                         }
                                     }
-                                    // Tap a text line to toggle its highlight. One tap detector
-                                    // on the page maps the tap to page space (more reliable on
-                                    // Compose web than many small clickable boxes).
-                                    val wPx = constraints.maxWidth.toFloat()
-                                    val hPx = constraints.maxHeight.toFloat()
-                                    Box(
-                                        Modifier.fillMaxSize().pointerInput(page, spans[page]) {
-                                            println("Pagewise: tap detector installed page=$page spans=${spans[page]?.size}")
-                                            detectTapGestures { pos ->
-                                                val nx = pos.x / wPx
-                                                val ny = pos.y / hPx
-                                                val hit = spans[page].orEmpty().firstOrNull {
-                                                    nx >= it.bounds.left && nx <= it.bounds.right &&
-                                                        ny >= it.bounds.top - 0.005f && ny <= it.bounds.bottom + 0.005f
-                                                }
-                                                println("Pagewise: page tap nx=$nx ny=$ny hit=${hit?.text?.take(20)}")
-                                                if (hit != null) toggleHighlight(hit, page)
-                                            }
-                                        },
-                                    )
                                 }
                             }
                             }
