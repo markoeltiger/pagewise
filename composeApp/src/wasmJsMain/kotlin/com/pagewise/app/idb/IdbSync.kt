@@ -271,7 +271,9 @@ class IdbChangeApplier : RemoteChangeApplier {
         title = p.str("title") ?: "Untitled",
         author = p.str("author"),
         description = p.str("description"),
-        fileId = p.str("file_path") ?: "",
+        // The web files store is keyed by content hash; a synced file_path is
+        // a device-local path that means nothing here.
+        fileId = p.str("file_hash") ?: p.str("file_path") ?: "",
         coverId = null,
         totalPages = p.int("total_pages"),
         readingStatus = runCatching { ReadingStatus.valueOf(p.str("reading_status") ?: "UNREAD") }.getOrDefault(ReadingStatus.UNREAD),

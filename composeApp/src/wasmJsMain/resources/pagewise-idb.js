@@ -115,6 +115,13 @@ window.pagewiseFileBase64 = async (hash) => {
   }
   return btoa(bin);
 };
+window.pagewiseFilePutBase64 = async (key, b64) => {
+  const bin = atob(b64);
+  const buf = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  await window.pagewiseIdb.put("files", key, buf);
+  return true;
+};
 window.pagewiseDownload = (name, text) => window.pagewiseFiles.download(name, text);
 window.idbGet = (s, k) => window.pagewiseIdb.get(s, k);
 window.idbGetAllRaw = (s) => window.pagewiseIdb.getAll(s);

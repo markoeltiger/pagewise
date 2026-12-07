@@ -42,7 +42,8 @@ fun App(initialBookId: String? = null) {
             LaunchedEffect(Unit) {
                 auth.restoreSession()
                 syncEngine.syncNow()
-                // Bound on desktop/Android only (storage reconciliation, PW-035).
+                // Storage reconciliation (PW-035): Room-based on desktop/Android,
+                // IndexedDB-based on web.
                 runCatching { koin.get<PostSyncTask>() }.getOrNull()?.trigger()
             }
             var current by remember {

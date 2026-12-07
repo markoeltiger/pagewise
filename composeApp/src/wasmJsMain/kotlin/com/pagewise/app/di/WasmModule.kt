@@ -10,6 +10,7 @@ import com.pagewise.app.idb.idbChanges
 import com.pagewise.app.idb.idbGet
 import com.pagewise.app.idb.idbJson
 import com.pagewise.app.idb.idbPut
+import com.pagewise.app.idb.WebStorageReconciler
 import com.pagewise.app.newId
 import com.pagewise.core.model.Annotation
 import com.pagewise.core.model.Book
@@ -30,6 +31,7 @@ import com.pagewise.sync.CursorStore
 import com.pagewise.sync.DeviceIdProvider
 import com.pagewise.sync.LocalStorageDeviceIdProvider
 import com.pagewise.sync.OutboxStore
+import com.pagewise.sync.PostSyncTask
 import com.pagewise.sync.RemoteChangeApplier
 import com.pagewise.sync.auth.LocalStorageSessionStorage
 import com.pagewise.sync.auth.SessionStorage
@@ -43,6 +45,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlin.time.Clock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import org.koin.dsl.module
 
 /**
@@ -205,4 +210,7 @@ actual val platformModule = module {
     single<SessionStorage> { LocalStorageSessionStorage() }
     single<DeviceIdProvider> { LocalStorageDeviceIdProvider() }
     single<BookFileSource> { IdbBookFileSource() }
+    single<PostSyncTask> {
+        WebStorageReconciler(get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default))
+    }
 }
