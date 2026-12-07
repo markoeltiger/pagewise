@@ -12,7 +12,7 @@ interface OutboxStore {
     suspend fun pending(now: Instant): List<SyncOperation>
     suspend fun remove(operationIds: List<String>)
     /** Mark a failed attempt; the operation stays pending until maxAttempts. */
-    suspend fun markAttempt(operationId: String, attempts: Int, nextAttemptAt: Instant, lastError: String?)
+    suspend fun markAttempt(operationId: String, attempts: Int, nextAttemptAt: Instant?, lastError: String?)
     suspend fun attemptsOf(operationId: String): Pair<Int, Instant?> // attempts, nextAttemptAt
 }
 
@@ -23,7 +23,7 @@ class InMemoryOutboxStore : OutboxStore {
     private val errors = HashMap<String, String?>()
 
     override suspend fun record(operation: SyncOperation) {
-        ops.putIfAbsent(operation.operationId, operation)
+        if (!ops.containsKey(operation.operationId)) ops[operation.operationId] = operation
     }
 
     override suspend fun pending(now: Instant): List<SyncOperation> = ops.values.filter { op ->
@@ -39,7 +39,7 @@ class InMemoryOutboxStore : OutboxStore {
         }
     }
 
-    override suspend fun markAttempt(operationId: String, attempts: Int, nextAttemptAt: Instant, lastError: String?) {
+    override suspend fun markAttempt(operationId: String, attempts: Int, nextAttemptAt: Instant?, lastError: String?) {
         this.attempts[operationId] = attempts to nextAttemptAt
         this.errors[operationId] = lastError
     }
