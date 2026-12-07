@@ -20,6 +20,8 @@ import com.pagewise.core.repository.BookRepository
 import com.pagewise.core.repository.NoteRepository
 import com.pagewise.core.repository.ReadingProgressRepository
 import com.pagewise.sync.CursorStore
+import com.pagewise.sync.DeviceIdProvider
+import com.pagewise.sync.LocalStorageDeviceIdProvider
 import com.pagewise.sync.InMemoryCursorStore
 import com.pagewise.sync.InMemoryOutboxStore
 import com.pagewise.sync.OutboxStore
@@ -157,4 +159,5 @@ actual val platformModule = module {
     single<OutboxStore> { InMemoryOutboxStore() }
     single<CursorStore> { InMemoryCursorStore() }
     single<SessionStorage> { InMemorySessionStorage() }
+    single<DeviceIdProvider> { LocalStorageDeviceIdProvider() }
 }

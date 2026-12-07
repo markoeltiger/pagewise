@@ -17,6 +17,8 @@ import com.pagewise.database.PagewiseDatabase
 import com.pagewise.database.createDatabase
 import com.pagewise.data.RoomOutboxStore
 import com.pagewise.sync.CursorStore
+import com.pagewise.sync.DeviceIdProvider
+import com.pagewise.sync.FileDeviceIdProvider
 import com.pagewise.sync.InMemoryCursorStore
 import com.pagewise.sync.OutboxStore
 import com.pagewise.sync.auth.FileSessionStorage
@@ -36,5 +38,8 @@ actual val platformModule = module {
     single<CursorStore> { InMemoryCursorStore() }
     single<SessionStorage> {
         FileSessionStorage(java.io.File(System.getProperty("user.home"), ".pagewise/session.json"))
+    }
+    single<DeviceIdProvider> {
+        FileDeviceIdProvider(java.io.File(System.getProperty("user.home"), ".pagewise/device-id"))
     }
 }

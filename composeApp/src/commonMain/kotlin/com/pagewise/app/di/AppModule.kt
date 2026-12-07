@@ -3,6 +3,7 @@ package com.pagewise.app.di
 import com.pagewise.core.usecase.GetLibrary
 import com.pagewise.core.usecase.ImportBook
 import com.pagewise.core.usecase.UpdateReadingProgress
+import com.pagewise.sync.DeviceIdProvider
 import com.pagewise.sync.ChangeDownloader
 import com.pagewise.sync.OutboxUploader
 import com.pagewise.sync.PostgRestTransport
@@ -49,7 +50,7 @@ val appModule = module {
             uploader = OutboxUploader(get(), get<PostgRestTransport>()),
             downloader = ChangeDownloader(
                 get<PostgRestTransport>(), get(), noopApplier,
-                deviceId = "device-local",
+                deviceId = get<DeviceIdProvider>().deviceId(),
                 accessToken = { get<AuthApi>().requireAccessToken() },
             ),
             outbox = get(),
