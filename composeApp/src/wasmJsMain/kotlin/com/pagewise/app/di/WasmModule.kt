@@ -6,6 +6,7 @@ import com.pagewise.app.idb.IdbCursorStore
 import com.pagewise.app.idb.IdbOutboxStore
 import com.pagewise.app.idb.WebSyncRecorder
 import com.pagewise.app.idb.IdbStore
+import com.pagewise.app.idb.idbChanges
 import com.pagewise.app.idb.idbGet
 import com.pagewise.app.idb.idbJson
 import com.pagewise.app.idb.idbPut
@@ -149,7 +150,8 @@ class IdbCollectionRepository(private val recorder: WebSyncRecorder = WebSyncRec
 
     override fun observeCollectionBookIds(collectionId: String): Flow<List<String>> = flow {
         emit(loadLinks(collectionId))
-        linkChanges.collect { emit(loadLinks(collectionId)) }
+        // Local writes signal via linkChanges; sync-applied writes via the shared store flow.
+        kotlinx.coroutines.flow.merge(linkChanges, idbChanges("links")).collect { emit(loadLinks(collectionId)) }
     }
 
     private suspend fun loadLinks(collectionId: String): List<String> =

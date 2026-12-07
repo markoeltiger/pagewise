@@ -31,7 +31,7 @@ val appModule = module {
     single { SupabaseConfig.default() }
     // SessionStorage comes from platformModule (file on desktop/Android, memory on web).
     single { AuthApi(get(), get()) }
-    single { com.pagewise.app.settings.AuthController(get(), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
+    single { com.pagewise.app.settings.AuthController(get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
     // OutboxStore/CursorStore come from platformModule (Room on desktop/Android, memory on web).
     single {
         PostgRestTransport(

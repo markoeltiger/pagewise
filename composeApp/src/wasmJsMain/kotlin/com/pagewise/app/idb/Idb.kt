@@ -28,6 +28,16 @@ internal external fun idbDelete(store: String, key: String): Promise<JsAny?>
 internal val idbJson = Json { ignoreUnknownKeys = true }
 
 /**
+ * Change signals shared by every IdbStore instance over the same object
+ * store, so a write from one component (e.g. the sync change applier)
+ * re-emits observers created elsewhere (e.g. repositories).
+ */
+private val storeFlows = mutableMapOf<String, MutableSharedFlow<Unit>>()
+
+fun idbChanges(store: String): MutableSharedFlow<Unit> =
+    storeFlows.getOrPut(store) { MutableSharedFlow(extraBufferCapacity = 64) }
+
+/**
  * One object store holding JSON-serialized entities keyed by [keyOf].
  * [observeAll] re-reads the store after every local write; the web app is
  * single-tab for now, so there is no cross-tab invalidation yet.
@@ -37,7 +47,7 @@ class IdbStore<T>(
     private val serializer: KSerializer<T>,
     private val keyOf: (T) -> String,
 ) {
-    private val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val changes = idbChanges(store)
 
     suspend fun all(): List<T> {
         val raw = idbGetAllRaw(store).await() as? JsArray<*> ?: return emptyList()

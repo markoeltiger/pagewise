@@ -1,5 +1,6 @@
 package com.pagewise.app.settings
 
+import com.pagewise.sync.SyncEngine
 import com.pagewise.sync.auth.AuthApi
 import com.pagewise.sync.auth.AuthException
 import com.pagewise.sync.auth.SignUpResult
@@ -20,6 +21,7 @@ sealed interface AuthUiState {
 /** Drives email/password auth from the settings screen. */
 class AuthController(
     private val auth: AuthApi,
+    private val syncEngine: SyncEngine,
     private val scope: CoroutineScope,
 ) {
     private val _state = MutableStateFlow<AuthUiState>(
@@ -30,7 +32,11 @@ class AuthController(
     fun signIn(email: String, password: String) = run {
         runCatching { auth.signIn(email.trim(), password) }
             .fold(
-                onSuccess = { AuthUiState.SignedIn(it.user.email ?: email.trim()) },
+                onSuccess = {
+                    // Kick a sync pass so the status indicator and library refresh immediately.
+                    scope.launch { syncEngine.syncNow() }
+                    AuthUiState.SignedIn(it.user.email ?: email.trim())
+                },
                 onFailure = ::toError,
             )
     }
@@ -39,6 +45,7 @@ class AuthController(
         runCatching { auth.signUp(email.trim(), password) }
             .fold(
                 onSuccess = {
+                    if (it is SignUpResult.Confirmed) scope.launch { syncEngine.syncNow() }
                     when (it) {
                         is SignUpResult.Confirmed -> AuthUiState.SignedIn(it.session.user.email ?: email.trim())
                         is SignUpResult.ConfirmationRequired -> AuthUiState.ConfirmationPending(it.email)

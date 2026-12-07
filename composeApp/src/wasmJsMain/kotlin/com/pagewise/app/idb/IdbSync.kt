@@ -263,6 +263,7 @@ class IdbChangeApplier : RemoteChangeApplier {
 
     private suspend fun saveLinks(collectionId: String, bookIds: List<String>) {
         idbPut("links", collectionId, idbJson.encodeToString(linksSerializer, bookIds)).await()
+        idbChanges("links").tryEmit(Unit)
     }
 
     private fun bookDomain(p: JsonObject) = Book(
