@@ -28,6 +28,9 @@ fun SettingsScreen() {
             Row2("Theme", "Follows the system; dark theme foundations are in place.")
         }
         Section("Sync") {
+            val authController = koinInject<AuthController>()
+            SignInCard(authController)
+            Spacer(Modifier.height(Spacing.sm))
             val engine = koinInject<SyncEngine>()
             val status by engine.status.collectAsState()
             SyncStatusIndicator(status, onRetry = engine::retry)

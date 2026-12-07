@@ -41,6 +41,7 @@ val appModule = module {
     single { SupabaseConfig.default() }
     single<SessionStorage> { InMemorySessionStorage() }
     single { AuthApi(get(), get()) }
+    single { com.pagewise.app.settings.AuthController(get(), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
     single<OutboxStore> { InMemoryOutboxStore() }
     single<CursorStore> { InMemoryCursorStore() }
     single { PostgRestTransport(get(), accessToken = { get<AuthApi>().requireAccessToken() }) }
