@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -231,6 +232,23 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                             Box(
                                 Modifier.width(pageWidth).padding(vertical = 8.dp)
                                     .aspectRatio(image.width.toFloat() / image.height.toFloat())
+                                    .drawWithContent {
+                                        drawContent()
+                                        // Persisted highlights, painted over the page bitmap.
+                                        for (a in annotations) {
+                                            if (a.pageIndex != page) continue
+                                            val tint = parseHighlightColor(a.color).copy(alpha = 0.4f)
+                                            for (b in a.bounds) {
+                                                drawRect(
+                                                    color = tint,
+                                                    topLeft = androidx.compose.ui.geometry.Offset(size.width * b.left, size.height * b.top),
+                                                    size = androidx.compose.ui.geometry.Size(
+                                                        size.width * (b.right - b.left), size.height * (b.bottom - b.top),
+                                                    ),
+                                                )
+                                            }
+                                        }
+                                    }
                                     .pointerInput(page) {
                                         detectTapGestures { pos ->
                                             val nx = pos.x / size.width
@@ -248,23 +266,6 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                                     modifier = Modifier.fillMaxSize(),
                                     contentScale = ContentScale.FillBounds,
                                 )
-                                // Persisted highlights (page-space overlay).
-                                BoxWithConstraints(Modifier.fillMaxSize()) {
-                                    val w = maxWidth
-                                    val h = maxHeight
-                                    for (a in annotations.filter { it.pageIndex == page }) {
-                                        val tint = parseHighlightColor(a.color).copy(alpha = 0.35f)
-                                        for (b in a.bounds) {
-                                            Box(
-                                                Modifier
-                                                    .offset(x = w * b.left, y = h * b.top)
-                                                    .width(w * (b.right - b.left))
-                                                    .height(h * (b.bottom - b.top))
-                                                    .background(tint),
-                                            )
-                                        }
-                                    }
-                                }
                             }
                             }
                         } else {
