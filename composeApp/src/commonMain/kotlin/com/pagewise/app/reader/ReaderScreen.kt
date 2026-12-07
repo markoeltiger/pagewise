@@ -144,8 +144,6 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
             if (page in 0 until d.pageCount && !spans.containsKey(page)) {
                 spans[page] = runCatching {
                     withContext(Dispatchers.Default) { d.textSpans(page) }
-                }.onSuccess {
-                    println("Pagewise: textSpans(page $page) loaded ${it.size} spans")
                 }.onFailure {
                     println("Pagewise: textSpans(page $page) failed: ${it.message}")
                 }.getOrDefault(emptyList())
@@ -161,7 +159,6 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
     }
 
     fun toggleHighlight(span: PdfTextSpan, page: Int) {
-        println("Pagewise: toggleHighlight page=$page text='${span.text.take(30)}'")
         val existing = annotations.firstOrNull { a ->
             a.pageIndex == page && a.selectedText == span.text
         }
@@ -185,15 +182,7 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
     }
 
     Column(
-        Modifier.fillMaxSize().background(Ivory).pointerInput(Unit) {
-            awaitPointerEventScope {
-                while (true) {
-                    val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                    println("Pagewise: root pointer ${e.type} at ${e.changes.firstOrNull()?.position}")
-                }
-            }
-        },
-    ) {
+        Modifier.fillMaxSize().background(Ivory)) {
         ReaderToolbar(
             title = book!!.title,
             page = currentPage.value,
@@ -243,7 +232,6 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                                 Modifier.width(pageWidth).padding(vertical = 8.dp)
                                     .aspectRatio(image.width.toFloat() / image.height.toFloat())
                                     .pointerInput(page) {
-                                        println("Pagewise: tap detector installed page=$page size=$size")
                                         detectTapGestures { pos ->
                                             val nx = pos.x / size.width
                                             val ny = pos.y / size.height
@@ -251,7 +239,6 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                                                 nx >= it.bounds.left && nx <= it.bounds.right &&
                                                     ny >= it.bounds.top - 0.005f && ny <= it.bounds.bottom + 0.005f
                                             }
-                                            println("Pagewise: page tap nx=$nx ny=$ny hit=${hit?.text?.take(20)}")
                                             if (hit != null) toggleHighlight(hit, page)
                                         }
                                     },
@@ -261,18 +248,19 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                                     modifier = Modifier.fillMaxSize(),
                                     contentScale = ContentScale.FillBounds,
                                 )
-                                // Persisted highlights.
-                                BoxWithConstraints(Modifier.fillMaxSize()) {
-                                    val w = maxWidth
-                                    val h = maxHeight
-                                    for (a in annotations.filter { it.pageIndex == page }) {
+                                // Persisted highlights, drawn on one canvas so adding or removing
+                                // a highlight never changes the composition structure.
+                                val pageAnnotations = annotations.filter { it.pageIndex == page }
+                                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                                    for (a in pageAnnotations) {
+                                        val c = parseHighlightColor(a.color).copy(alpha = 0.35f)
                                         for (b in a.bounds) {
-                                            Box(
-                                                Modifier
-                                                    .offset(x = w * b.left, y = h * b.top)
-                                                    .width(w * (b.right - b.left))
-                                                    .height(h * (b.bottom - b.top))
-                                                    .background(parseHighlightColor(a.color).copy(alpha = 0.35f)),
+                                            drawRect(
+                                                color = c,
+                                                topLeft = androidx.compose.ui.geometry.Offset(size.width * b.left, size.height * b.top),
+                                                size = androidx.compose.ui.geometry.Size(
+                                                    size.width * (b.right - b.left), size.height * (b.bottom - b.top),
+                                                ),
                                             )
                                         }
                                     }
