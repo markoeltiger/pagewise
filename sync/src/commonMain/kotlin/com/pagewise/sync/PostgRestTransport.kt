@@ -65,7 +65,7 @@ class PostgRestTransport(
                 header(HttpHeaders.Authorization, "Bearer ${accessToken()}")
                 header(HttpHeaders.Prefer, "resolution=merge-duplicates")
                 contentType(ContentType.Application.Json)
-                setBody(json.toString(JsonObject.serializer(), body))
+                setBody(body.toString())
             }
         } catch (t: Throwable) {
             return UploadOutcome.Transient("network: ${t.message}")
