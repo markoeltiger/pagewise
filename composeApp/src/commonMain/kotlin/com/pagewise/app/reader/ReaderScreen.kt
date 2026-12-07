@@ -2,12 +2,14 @@ package com.pagewise.app.reader
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -17,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -166,7 +169,7 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                     Annotation(
                         id = newId("hl"), bookId = bookId, pageIndex = page,
                         type = AnnotationType.HIGHLIGHT, selectedText = span.text,
-                        color = "#E8A33D", note = null, bounds = listOf(span.bounds),
+                        color = HighlightColors.first(), note = null, bounds = listOf(span.bounds),
                         createdAt = now, updatedAt = now,
                     )
                 )
@@ -240,7 +243,7 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                                                     .offset(x = w * b.left, y = h * b.top)
                                                     .width(w * (b.right - b.left))
                                                     .height(h * (b.bottom - b.top))
-                                                    .background(MutedGold.copy(alpha = 0.35f)),
+                                                    .background(parseHighlightColor(a.color).copy(alpha = 0.35f)),
                                             )
                                         }
                                     }
@@ -279,10 +282,10 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
         HighlightCommentDialog(
             annotation = target,
             onDismiss = { commentTarget = null },
-            onSave = { comment ->
+            onSave = { comment, color ->
                 scope.launch {
                     annotationsRepo.update(
-                        target.copy(note = comment.ifBlank { null }, updatedAt = Clock.System.now())
+                        target.copy(note = comment.ifBlank { null }, color = color, updatedAt = Clock.System.now())
                     )
                     commentTarget = null
                 }
@@ -297,15 +300,16 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
     }
 }
 
-/** Add or edit the comment attached to a highlight (PW-028). */
+/** Add or edit the comment and color attached to a highlight (PW-026/028). */
 @Composable
 private fun HighlightCommentDialog(
     annotation: Annotation,
     onDismiss: () -> Unit,
-    onSave: (String) -> Unit,
+    onSave: (String, String) -> Unit,
     onRemove: () -> Unit,
 ) {
     var comment by remember(annotation.id) { mutableStateOf(annotation.note ?: "") }
+    var color by remember(annotation.id) { mutableStateOf(annotation.color) }
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Highlight", style = androidx.compose.material3.MaterialTheme.typography.titleLarge) },
@@ -315,6 +319,21 @@ private fun HighlightCommentDialog(
                     annotation.selectedText ?: "",
                     color = InkSecondary, fontSize = 13.sp, maxLines = 3,
                 )
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (hex in HighlightColors) {
+                        Box(
+                            Modifier.size(28.dp).clip(CircleShape)
+                                .background(parseHighlightColor(hex))
+                                .border(
+                                    width = if (color == hex) 2.dp else 1.dp,
+                                    color = if (color == hex) Ink else Ink.copy(alpha = 0.25f),
+                                    shape = CircleShape,
+                                )
+                                .clickable { color = hex },
+                        )
+                    }
+                }
                 Spacer(Modifier.height(12.dp))
                 com.pagewise.app.theme.AppTextField(
                     value = comment, onValueChange = { comment = it },
@@ -330,7 +349,7 @@ private fun HighlightCommentDialog(
             }
         },
         confirmButton = {
-            com.pagewise.app.theme.AppPrimaryButton(text = "Save", onClick = { onSave(comment.trim()) })
+            com.pagewise.app.theme.AppPrimaryButton(text = "Save", onClick = { onSave(comment.trim(), color) })
         },
         dismissButton = {
             androidx.compose.material3.TextButton(onClick = onDismiss) {
@@ -339,6 +358,13 @@ private fun HighlightCommentDialog(
         },
     )
 }
+
+/** Highlight palette (PW-026): warm tones that sit on the ivory page. */
+private val HighlightColors = listOf("#E8A33D", "#C4552D", "#7A9E7E", "#5B8DB8")
+
+private fun parseHighlightColor(hex: String): Color = runCatching {
+    Color(("FF" + hex.removePrefix("#")).toULong(16))
+}.getOrDefault(MutedGold)
 
 @Composable
 private fun ReaderToolbar(
