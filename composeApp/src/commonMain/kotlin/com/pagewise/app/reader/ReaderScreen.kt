@@ -251,6 +251,7 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                                 // Persisted highlights, drawn on one canvas so adding or removing
                                 // a highlight never changes the composition structure.
                                 val pageAnnotations = annotations.filter { it.pageIndex == page }
+                                println("Pagewise: highlights page=$page total=${annotations.size} onPage=${pageAnnotations.size} bounds=${pageAnnotations.firstOrNull()?.bounds?.size}")
                                 androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
                                     for (a in pageAnnotations) {
                                         val c = parseHighlightColor(a.color).copy(alpha = 0.35f)
