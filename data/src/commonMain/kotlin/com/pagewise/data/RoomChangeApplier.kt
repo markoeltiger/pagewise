@@ -1,6 +1,5 @@
 package com.pagewise.data
 
-import androidx.room.withTransaction
 import com.pagewise.database.AnnotationEntity
 import com.pagewise.database.BookEntity
 import com.pagewise.database.BookmarkEntity
@@ -29,7 +28,7 @@ import kotlinx.serialization.json.longOrNull
 class RoomChangeApplier(private val db: PagewiseDatabase) : RemoteChangeApplier {
 
     override suspend fun apply(changes: List<RemoteChange>) {
-        db.withTransaction {
+        db.inTransaction {
             for (change in changes) applyOne(change)
         }
     }
