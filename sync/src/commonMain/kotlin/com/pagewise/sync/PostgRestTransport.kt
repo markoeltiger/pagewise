@@ -1,0 +1,137 @@
+package com.pagewise.sync
+
+import com.pagewise.sync.auth.SupabaseConfig
+import io.ktor.client.HttpClient
+import io.ktor.client.call.body
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.delete
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.parameter
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
+import io.ktor.http.contentType
+import io.ktor.http.isSuccess
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.datetime.Clock
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/**
+ * PostgREST transport against the Supabase project (PW-036 upload,
+ * PW-037 download). Upserts are idempotent by primary key; DELETE
+ * operations are written as tombstones (deleted_at) per TDD section 9.
+ */
+class PostgRestTransport(
+    private val config: SupabaseConfig,
+    private val accessToken: suspend () -> String,
+    client: HttpClient? = null,
+    private val now: () -> kotlinx.datetime.Instant = { Clock.System.now() },
+) : SyncTransport {
+    private val json = Json { ignoreUnknownKeys = true }
+    private val client = client ?: HttpClient {
+        install(ContentNegotiation) { json(this@PostgRestTransport.json) }
+    }
+    private val ownsClient = client == null
+
+    private fun restUrl(table: String) = "${config.url}/rest/v1/$table"
+
+    override suspend fun upload(operation: SyncOperation): UploadOutcome {
+        val table = SyncTables.tableFor(operation.entityType)
+            ?: return UploadOutcome.Rejected("unknown entity type: ${operation.entityType}")
+        val payload = runCatching { json.parseToJsonElement(operation.payloadJson) as JsonObject }
+            .getOrElse { return UploadOutcome.Rejected("malformed payload: ${it.message}") }
+        // Tables without a deleted_at column (collection_books, bookmarks) get a real DELETE.
+        if (operation.kind == SyncOperation.Kind.DELETE && !SyncTables.hasTombstones(operation.entityType)) {
+            return deleteRow(table, payload)
+        }
+        val body = when (operation.kind) {
+            SyncOperation.Kind.UPSERT -> payload
+            SyncOperation.Kind.DELETE -> buildJsonObject {
+                payload["id"]?.let { put("id", it) }
+                put("deleted_at", JsonPrimitive(now().toString()))
+            }
+        }
+        if (body["id"] == null) return UploadOutcome.Rejected("payload has no id")
+        val response = try {
+            client.post(restUrl(table)) {
+                header("apikey", config.publishableKey)
+                header(HttpHeaders.Authorization, "Bearer ${accessToken()}")
+                header(HttpHeaders.Prefer, "resolution=merge-duplicates")
+                contentType(ContentType.Application.Json)
+                setBody(json.toString(JsonObject.serializer(), body))
+            }
+        } catch (t: Throwable) {
+            return UploadOutcome.Transient("network: ${t.message}")
+        }
+        return when {
+            response.status.isSuccess() -> UploadOutcome.Acked
+            response.status.value in 500..599 -> UploadOutcome.Transient("HTTP ${response.status.value}")
+            else -> UploadOutcome.Rejected("HTTP ${response.status.value}: ${response.bodyAsText().take(200)}")
+        }
+    }
+
+    private suspend fun deleteRow(table: String, payload: JsonObject): UploadOutcome {
+        val response = try {
+            client.delete(restUrl(table)) {
+                header("apikey", config.publishableKey)
+                header(HttpHeaders.Authorization, "Bearer ${accessToken()}")
+                payload.forEach { (k, v) -> parameter(k, "eq.${v.jsonPrimitive.content}") }
+            }
+        } catch (t: Throwable) {
+            return UploadOutcome.Transient("network: ${t.message}")
+        }
+        return when {
+            response.status.isSuccess() -> UploadOutcome.Acked
+            response.status.value in 500..599 -> UploadOutcome.Transient("HTTP ${response.status.value}")
+            else -> UploadOutcome.Rejected("HTTP ${response.status.value}: ${response.bodyAsText().take(200)}")
+        }
+    }
+
+    override suspend fun downloadChanges(
+        entityType: String,
+        cursor: String?,
+        accessToken: String,
+    ): List<RemoteChange> {
+        val table = SyncTables.tableFor(entityType)
+            ?: throw IllegalArgumentException("unknown entity type: $entityType")
+        val cursorColumn = SyncTables.cursorColumnFor(entityType)
+        val response = client.get(restUrl(table)) {
+            header("apikey", config.publishableKey)
+            header(HttpHeaders.Authorization, "Bearer $accessToken")
+            if (cursor != null) parameter(cursorColumn, "gt.$cursor")
+            parameter("order", "$cursorColumn.asc")
+        }
+        if (!response.status.isSuccess()) {
+            throw SyncDownloadException("HTTP ${response.status.value}: ${response.bodyAsText().take(200)}")
+        }
+        val rows = response.body<List<JsonObject>>()
+        return rows.mapNotNull { row ->
+            // collection_books has no id column; its identity is the composite key.
+            val id = row["id"]?.jsonPrimitive?.content
+                ?: row["collection_id"]?.jsonPrimitive?.content?.let { c ->
+                    row["book_id"]?.jsonPrimitive?.content?.let { b -> "$c:$b" }
+                }
+                ?: return@mapNotNull null
+            RemoteChange(
+                entityType = entityType,
+                entityId = id,
+                payload = row,
+                deleted = row["deleted_at"]?.jsonPrimitive?.content != null,
+                updatedAt = row[cursorColumn]?.jsonPrimitive?.content ?: "",
+            )
+        }
+    }
+
+    fun close() {
+        if (ownsClient) client.close()
+    }
+}
+
+class SyncDownloadException(message: String) : Exception(message)
