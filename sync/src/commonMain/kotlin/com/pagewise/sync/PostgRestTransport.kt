@@ -61,10 +61,20 @@ class PostgRestTransport(
                 if (SyncTables.hasOwnerColumn(operation.entityType)) {
                     ownerId()?.let { put("owner_id", JsonPrimitive(it)) }
                 }
+                // A merge-duplicates upsert only writes the columns it sends, so without
+                // this the row keeps its old updated_at and other devices' cursors never
+                // see the edit (#52). A server trigger (migration 0004) overrides it.
+                if (SyncTables.cursorColumnFor(operation.entityType) == "updated_at") {
+                    put("updated_at", JsonPrimitive(now().toString()))
+                }
             }
             SyncOperation.Kind.DELETE -> buildJsonObject {
                 payload["id"]?.let { put("id", it) }
                 put("deleted_at", JsonPrimitive(now().toString()))
+                // Tombstones must move the cursor too, or deletions never propagate.
+                if (SyncTables.cursorColumnFor(operation.entityType) == "updated_at") {
+                    put("updated_at", JsonPrimitive(now().toString()))
+                }
             }
         }
         val onConflict = SyncTables.onConflictFor(operation.entityType)
