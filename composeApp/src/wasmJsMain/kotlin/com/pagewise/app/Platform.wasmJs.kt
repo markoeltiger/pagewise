@@ -1,6 +1,7 @@
 package com.pagewise.app
 
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
 
 // Persisted in localStorage so per-device reading progress survives reloads.
 private external fun pagewiseDeviceId(): String
@@ -8,7 +9,7 @@ private external fun pagewiseDeviceId(): String
 actual fun deviceId(): String = pagewiseDeviceId()
 
 actual fun decodeImageBitmap(bytes: ByteArray): ImageBitmap =
-    error("Reader is not available on web yet (PW-021 PDF.js)")
+    org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap()
 
 @androidx.compose.runtime.Composable
 actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {

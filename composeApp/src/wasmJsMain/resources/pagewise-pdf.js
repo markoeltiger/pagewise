@@ -52,19 +52,15 @@ window.pagewisePdf = (() => {
       }));
   }
 
-  async function resolveOutline(d, items) {
-    const out = [];
+  async function resolveOutline(d, items, depth = 0, out = []) {
     for (const it of items || []) {
       let pageIndex = 0;
       try {
         const dest = typeof it.dest === "string" ? await d.getDestination(it.dest) : it.dest;
         if (dest && dest[0]) pageIndex = await d.getPageIndex(dest[0]);
       } catch (e) { /* keep 0 */ }
-      out.push({
-        title: it.title || "",
-        pageIndex,
-        children: await resolveOutline(d, it.items),
-      });
+      out.push({ title: it.title || "", pageIndex, depth });
+      await resolveOutline(d, it.items, depth + 1, out);
     }
     return out;
   }
@@ -119,3 +115,11 @@ window.pagewisePdf = (() => {
     },
   };
 })();
+
+window.pwPdfOpen = (h) => window.pagewisePdf.open(h);
+window.pwPdfPageSize = (h, i) => window.pagewisePdf.pageSize(h, i);
+window.pwPdfRender = (h, i, scale) => window.pagewisePdf.renderPagePng(h, i, scale);
+window.pwPdfText = (h, i) => window.pagewisePdf.extractText(h, i);
+window.pwPdfSpans = (h, i) => window.pagewisePdf.textSpans(h, i);
+window.pwPdfOutline = (h) => window.pagewisePdf.outline(h);
+window.pwPdfClose = (h) => window.pagewisePdf.close(h);
