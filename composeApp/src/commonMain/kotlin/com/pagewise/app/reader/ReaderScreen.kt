@@ -142,6 +142,8 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
             if (page in 0 until d.pageCount && !spans.containsKey(page)) {
                 spans[page] = runCatching {
                     withContext(Dispatchers.Default) { d.textSpans(page) }
+                }.onFailure {
+                    println("Pagewise: textSpans(page $page) failed: ${it.message}")
                 }.getOrDefault(emptyList())
             }
         }
