@@ -12,8 +12,9 @@ import kotlin.test.assertTrue
 class ChangeDownloaderTest {
 
     private class FakeTransport(
-        var pages: List<List<RemoteChange>>,
+        pages: List<List<RemoteChange>>,
     ) : SyncTransport {
+        private val pages = pages.toMutableList()
         val requestedCursors = mutableListOf<String?>()
         override suspend fun upload(operation: SyncOperation) = UploadOutcome.Acked
         override suspend fun downloadChanges(entityType: String, cursor: String?, accessToken: String): List<RemoteChange> {
