@@ -196,12 +196,29 @@ private fun EditBookDialog(
     var title by remember { mutableStateOf(book.title) }
     var author by remember { mutableStateOf(book.author ?: "") }
     var description by remember { mutableStateOf(book.description ?: "") }
+    var confirmingDelete by remember { mutableStateOf(false) }
     val membership = remember { mutableStateMapOf<String, Boolean>() }
     for (c in collections) {
         val ids by collectionRepo.observeCollectionBookIds(c.id).collectAsState(initial = null)
         LaunchedEffect(c.id, ids) {
             if (ids != null && c.id !in membership) membership[c.id] = book.id in ids!!
         }
+    }
+
+    if (confirmingDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmingDelete = false },
+            title = { Text("Delete this book?", style = MaterialTheme.typography.titleLarge) },
+            text = { Text("\"${book.title}\" and its highlights and notes will be removed from all your synced devices.") },
+            confirmButton = {
+                TextButton(onClick = { confirmingDelete = false; onDelete() }) {
+                    Text("Delete", color = Terracotta)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmingDelete = false }) { Text("Cancel") }
+            },
+        )
     }
 
     AlertDialog(
@@ -239,7 +256,7 @@ private fun EditBookDialog(
                     "Delete book", color = Terracotta,
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.clip(RoundedCornerShape(6.dp))
-                        .clickable { onDelete() }.padding(vertical = Spacing.sm),
+                        .clickable { confirmingDelete = true }.padding(vertical = Spacing.sm),
                 )
             }
         },

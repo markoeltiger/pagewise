@@ -63,13 +63,18 @@ class PostgRestTransportTest {
     @Test
     fun tombstoneDeleteSetsDeletedAt() = runTest {
         var sentBody = ""
+        var method: HttpMethod? = null
+        var query = ""
         val t = transport(onRequest = { req ->
             sentBody = (req.body as io.ktor.http.content.TextContent).text
+            method = req.method
+            query = req.url.encodedQuery
         })
         val outcome = t.upload(upsertOp().copy(kind = SyncOperation.Kind.DELETE))
         assertIs<UploadOutcome.Acked>(outcome)
+        assertEquals(HttpMethod.Patch, method)
         assertTrue(sentBody.contains("\"deleted_at\""))
-        assertTrue(sentBody.contains("\"n1\""))
+        assertTrue(query.contains("id=eq.n1"))
     }
 
     @Test

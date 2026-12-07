@@ -7,6 +7,7 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.patch
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -53,6 +54,9 @@ class PostgRestTransport(
         if (operation.kind == SyncOperation.Kind.DELETE && !SyncTables.hasTombstones(operation.entityType)) {
             return deleteRow(table, payload)
         }
+        // Tombstones are PATCHes: an upsert of {id, deleted_at} is an INSERT first and
+        // fails NOT NULL checks (title, book_id...), so deletes never reached the server (#54).
+        if (operation.kind == SyncOperation.Kind.DELETE) return tombstone(table, operation.entityType, payload)
         val body = when (operation.kind) {
             SyncOperation.Kind.UPSERT -> buildJsonObject {
                 payload.forEach { (k, v) -> put(k, v) }
@@ -85,6 +89,31 @@ class PostgRestTransport(
                 header(HttpHeaders.Authorization, "Bearer ${accessToken()}")
                 header(HttpHeaders.Prefer, "resolution=merge-duplicates")
                 if (onConflict != null) parameter("on_conflict", onConflict)
+                contentType(ContentType.Application.Json)
+                setBody(body.toString())
+            }
+        } catch (t: Throwable) {
+            return UploadOutcome.Transient("network: ${t.message}")
+        }
+        return when {
+            response.status.isSuccess() -> UploadOutcome.Acked
+            response.status.value in 500..599 -> UploadOutcome.Transient("HTTP ${response.status.value}")
+            else -> UploadOutcome.Rejected("HTTP ${response.status.value}: ${response.bodyAsText().take(200)}")
+        }
+    }
+
+    private suspend fun tombstone(table: String, entityType: String, payload: JsonObject): UploadOutcome {
+        val id = payload["id"]?.jsonPrimitive?.content ?: return UploadOutcome.Rejected("payload has no id")
+        val stamp = now().toString()
+        val body = buildJsonObject {
+            put("deleted_at", JsonPrimitive(stamp))
+            if (SyncTables.cursorColumnFor(entityType) == "updated_at") put("updated_at", JsonPrimitive(stamp))
+        }
+        val response = try {
+            client.patch(restUrl(table)) {
+                header("apikey", config.publishableKey)
+                header(HttpHeaders.Authorization, "Bearer ${accessToken()}")
+                parameter("id", "eq.$id")
                 contentType(ContentType.Application.Json)
                 setBody(body.toString())
             }
