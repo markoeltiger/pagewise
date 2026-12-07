@@ -41,7 +41,7 @@ class ChangeDownloaderTest {
         )
         val report = downloader.syncEntity("note")
         assertEquals(2, report.applied)
-        assertEquals("t2", cursorStore.load("dev-1")?.cursor)
+        assertEquals("t2", cursorStore.load("dev-1:note")?.cursor)
         assertEquals(2, applied.flatten().size)
     }
 
@@ -57,13 +57,13 @@ class ChangeDownloaderTest {
             deviceId = "dev-1", accessToken = { "token" },
         )
         assertFailsWith<IllegalStateException> { downloader.syncEntity("note") }
-        assertEquals(null, cursorStore.load("dev-1"))
+        assertEquals(null, cursorStore.load("dev-1:note"))
     }
 
     @Test
     fun resumesFromStoredCursor() = runTest {
         val cursorStore = InMemoryCursorStore()
-        cursorStore.save(SyncCursor("dev-1", "t5", Instant.fromEpochSeconds(0)))
+        cursorStore.save(SyncCursor("dev-1:note", "t5", Instant.fromEpochSeconds(0)))
         val transport = FakeTransport(listOf(listOf(change("n6", "t6"))))
         ChangeDownloader(
             transport, cursorStore,

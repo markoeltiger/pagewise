@@ -45,7 +45,10 @@ class ChangeDownloader(
     private val now: () -> Instant = { Clock.System.now() },
 ) {
     suspend fun syncEntity(entityType: String): DownloadReport {
-        val cursor = cursorStore.load(deviceId)?.cursor
+        // One cursor per entity type: a shared cursor let a newer annotation row hide
+        // older, not-yet-downloaded book edits (#52).
+        val cursorKey = "$deviceId:$entityType"
+        val cursor = cursorStore.load(cursorKey)?.cursor
         val token = accessToken()
         val changes = mutableListOf<RemoteChange>()
         var after = cursor
@@ -61,7 +64,7 @@ class ChangeDownloader(
         }
         if (changes.isNotEmpty()) {
             applier.apply(changes) // must be transactional
-            cursorStore.save(SyncCursor(deviceId, changes.last().updatedAt, now()))
+            cursorStore.save(SyncCursor(cursorKey, changes.last().updatedAt, now()))
         }
         return DownloadReport(entityType, changes.size, after)
     }

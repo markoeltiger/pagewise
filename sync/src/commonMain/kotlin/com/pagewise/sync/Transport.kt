@@ -64,6 +64,7 @@ object SyncTables {
     /** PostgREST on_conflict target when the natural key is not the PK. */
     fun onConflictFor(entityType: String): String? = when (entityType) {
         "reading_progress" -> "book_id,device_id"
+        "collection_book" -> "collection_id,book_id"
         else -> null
     }
 
