@@ -15,6 +15,10 @@ import com.pagewise.data.RoomNoteRepository
 import com.pagewise.data.RoomReadingProgressRepository
 import com.pagewise.database.PagewiseDatabase
 import com.pagewise.database.createDatabase
+import com.pagewise.data.RoomOutboxStore
+import com.pagewise.sync.CursorStore
+import com.pagewise.sync.InMemoryCursorStore
+import com.pagewise.sync.OutboxStore
 import com.pagewise.sync.auth.FileSessionStorage
 import com.pagewise.sync.auth.SessionStorage
 import org.koin.dsl.module
@@ -28,6 +32,8 @@ actual val platformModule = module {
     single<BookmarkRepository> { RoomBookmarkRepository(get()) }
     single<CollectionRepository> { RoomCollectionRepository(get()) }
     single { DesktopBookImport(get()) }
+    single<OutboxStore> { RoomOutboxStore(get()) }
+    single<CursorStore> { InMemoryCursorStore() }
     single<SessionStorage> {
         FileSessionStorage(java.io.File(System.getProperty("user.home"), ".pagewise/session.json"))
     }

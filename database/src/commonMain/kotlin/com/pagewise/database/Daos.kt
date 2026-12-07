@@ -101,3 +101,21 @@ interface CollectionDao {
     @Query("DELETE FROM collection_books WHERE collectionId = :id")
     suspend fun deleteLinks(id: String)
 }
+
+@Dao
+interface SyncOperationDao {
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun record(op: SyncOperationEntity)
+
+    @Query("SELECT * FROM sync_operations WHERE nextAttemptAtEpochMs IS NULL OR nextAttemptAtEpochMs <= :nowEpochMs ORDER BY createdAtEpochMs ASC")
+    suspend fun pending(nowEpochMs: Long): List<SyncOperationEntity>
+
+    @Query("DELETE FROM sync_operations WHERE operationId IN (:ids)")
+    suspend fun delete(ids: List<String>)
+
+    @Query("UPDATE sync_operations SET attempts = :attempts, nextAttemptAtEpochMs = :nextAttemptAtEpochMs, lastError = :lastError WHERE operationId = :operationId")
+    suspend fun markAttempt(operationId: String, attempts: Int, nextAttemptAtEpochMs: Long?, lastError: String?)
+
+    @Query("SELECT * FROM sync_operations WHERE operationId = :operationId")
+    suspend fun get(operationId: String): SyncOperationEntity?
+}

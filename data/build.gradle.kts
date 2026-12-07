@@ -14,6 +14,7 @@ kotlin {
         commonMain.dependencies {
             implementation(project(":core"))
             implementation(project(":database"))
+            implementation(project(":sync"))
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.datetime)
         }

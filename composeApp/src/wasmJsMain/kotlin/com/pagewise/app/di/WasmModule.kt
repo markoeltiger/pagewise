@@ -19,6 +19,10 @@ import com.pagewise.core.repository.CollectionRepository
 import com.pagewise.core.repository.BookRepository
 import com.pagewise.core.repository.NoteRepository
 import com.pagewise.core.repository.ReadingProgressRepository
+import com.pagewise.sync.CursorStore
+import com.pagewise.sync.InMemoryCursorStore
+import com.pagewise.sync.InMemoryOutboxStore
+import com.pagewise.sync.OutboxStore
 import com.pagewise.sync.auth.InMemorySessionStorage
 import com.pagewise.sync.auth.SessionStorage
 import kotlin.js.JsAny
@@ -150,5 +154,7 @@ actual val platformModule = module {
     single<BookmarkRepository> { IdbBookmarkRepository() }
     single<CollectionRepository> { IdbCollectionRepository() }
     // Web session persistence (localStorage) lands later; in-memory for now.
+    single<OutboxStore> { InMemoryOutboxStore() }
+    single<CursorStore> { InMemoryCursorStore() }
     single<SessionStorage> { InMemorySessionStorage() }
 }

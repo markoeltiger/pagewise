@@ -4,10 +4,6 @@ import com.pagewise.core.usecase.GetLibrary
 import com.pagewise.core.usecase.ImportBook
 import com.pagewise.core.usecase.UpdateReadingProgress
 import com.pagewise.sync.ChangeDownloader
-import com.pagewise.sync.CursorStore
-import com.pagewise.sync.InMemoryCursorStore
-import com.pagewise.sync.InMemoryOutboxStore
-import com.pagewise.sync.OutboxStore
 import com.pagewise.sync.OutboxUploader
 import com.pagewise.sync.PostgRestTransport
 import com.pagewise.sync.RemoteChange
@@ -40,8 +36,7 @@ val appModule = module {
     // SessionStorage comes from platformModule (file on desktop/Android, memory on web).
     single { AuthApi(get(), get()) }
     single { com.pagewise.app.settings.AuthController(get(), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
-    single<OutboxStore> { InMemoryOutboxStore() }
-    single<CursorStore> { InMemoryCursorStore() }
+    // OutboxStore/CursorStore come from platformModule (Room on desktop/Android, memory on web).
     single { PostgRestTransport(get(), accessToken = { get<AuthApi>().requireAccessToken() }) }
     single {
         SyncEngine(

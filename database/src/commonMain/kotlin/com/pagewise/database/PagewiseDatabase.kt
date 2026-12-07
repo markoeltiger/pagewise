@@ -10,8 +10,9 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
     entities = [
         BookEntity::class, ReadingProgressEntity::class, AnnotationEntity::class,
         NoteEntity::class, BookmarkEntity::class, CollectionEntity::class, CollectionBookEntity::class,
+        SyncOperationEntity::class,
     ],
-    version = 4,
+    version = 5,
 )
 @ConstructedBy(PagewiseDatabaseConstructor::class)
 abstract class PagewiseDatabase : RoomDatabase() {
@@ -21,6 +22,7 @@ abstract class PagewiseDatabase : RoomDatabase() {
     abstract fun noteDao(): NoteDao
     abstract fun bookmarkDao(): BookmarkDao
     abstract fun collectionDao(): CollectionDao
+    abstract fun syncOperationDao(): SyncOperationDao
 }
 
 @Suppress("NO_ACTUAL_FOR_EXPECT", "EXPECT_ACTUAL_CLASSIFIERS_ARE_IN_BETA_WARNING")
