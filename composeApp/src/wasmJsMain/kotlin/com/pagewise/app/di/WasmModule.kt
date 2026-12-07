@@ -197,9 +197,9 @@ actual val platformModule = module {
     single<NoteRepository> { IdbNoteRepository() }
     single<BookmarkRepository> { IdbBookmarkRepository() }
     single<CollectionRepository> { IdbCollectionRepository() }
-    single<OutboxStore> { InMemoryOutboxStore() }
+    single<OutboxStore> { IdbOutboxStore() }
     single<RemoteChangeApplier> { IdbChangeApplier() }
-    single<CursorStore> { InMemoryCursorStore() }
+    single<CursorStore> { IdbCursorStore() }
     single<SessionStorage> { LocalStorageSessionStorage() }
     single<DeviceIdProvider> { LocalStorageDeviceIdProvider() }
     single<BookFileSource> { IdbBookFileSource() }
