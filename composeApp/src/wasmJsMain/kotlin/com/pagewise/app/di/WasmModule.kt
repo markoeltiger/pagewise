@@ -1,6 +1,10 @@
 package com.pagewise.app.di
 
 import com.pagewise.app.idb.IdbBookFileSource
+import com.pagewise.app.idb.IdbChangeApplier
+import com.pagewise.app.idb.IdbCursorStore
+import com.pagewise.app.idb.IdbOutboxStore
+import com.pagewise.app.idb.WebSyncRecorder
 import com.pagewise.app.idb.IdbStore
 import com.pagewise.app.idb.idbGet
 import com.pagewise.app.idb.idbJson
@@ -24,10 +28,7 @@ import com.pagewise.sync.BookFileSource
 import com.pagewise.sync.CursorStore
 import com.pagewise.sync.DeviceIdProvider
 import com.pagewise.sync.LocalStorageDeviceIdProvider
-import com.pagewise.sync.InMemoryCursorStore
-import com.pagewise.sync.InMemoryOutboxStore
 import com.pagewise.sync.OutboxStore
-import com.pagewise.sync.RemoteChange
 import com.pagewise.sync.RemoteChangeApplier
 import com.pagewise.sync.auth.LocalStorageSessionStorage
 import com.pagewise.sync.auth.SessionStorage
@@ -49,7 +50,7 @@ import org.koin.dsl.module
  * in the "files" store keyed by SHA-256, written by the browser import picker.
  */
 
-class IdbBookRepository : BookRepository {
+class IdbBookRepository(private val recorder: WebSyncRecorder = WebSyncRecorder()) : BookRepository {
     private val store = IdbStore("books", Book.serializer()) { it.id }
     override fun observeBooks(): Flow<List<Book>> =
         store.observeAll().map { list -> list.sortedByDescending { it.updatedAt } }
@@ -63,52 +64,83 @@ class IdbBookRepository : BookRepository {
             createdAt = now, updatedAt = now,
         )
         store.put(book)
+        recorder.upsert(book)
         return book
     }
-    override suspend fun updateBook(book: Book) =
-        store.put(book.copy(updatedAt = Clock.System.now()))
-    override suspend fun deleteBook(id: String) = store.remove(id)
+    override suspend fun updateBook(book: Book) {
+        val updated = book.copy(updatedAt = Clock.System.now())
+        store.put(updated)
+        recorder.upsert(updated)
+    }
+    override suspend fun deleteBook(id: String) {
+        store.remove(id)
+        recorder.deleteBook(id)
+    }
 }
 
-class IdbProgressRepository : ReadingProgressRepository {
+class IdbProgressRepository(private val recorder: WebSyncRecorder = WebSyncRecorder()) : ReadingProgressRepository {
     private val store = IdbStore("progress", ReadingProgress.serializer()) {
         "${it.bookId}:${it.deviceId}"
     }
-    override suspend fun saveProgress(progress: ReadingProgress) = store.put(progress)
+    override suspend fun saveProgress(progress: ReadingProgress) {
+        store.put(progress)
+        recorder.upsert(progress)
+    }
     override suspend fun getProgress(bookId: String, deviceId: String): ReadingProgress? =
         store.get("$bookId:$deviceId")
 }
 
-class IdbAnnotationRepository : AnnotationRepository {
+class IdbAnnotationRepository(private val recorder: WebSyncRecorder = WebSyncRecorder()) : AnnotationRepository {
     private val store = IdbStore("annotations", Annotation.serializer()) { it.id }
     override fun observeAnnotations(bookId: String): Flow<List<Annotation>> =
         store.observeAll().map { list -> list.filter { it.bookId == bookId } }
     override fun observeAll(): Flow<List<Annotation>> = store.observeAll()
-    override suspend fun create(annotation: Annotation) = store.put(annotation)
-    override suspend fun update(annotation: Annotation) =
-        store.put(annotation.copy(updatedAt = Clock.System.now()))
-    override suspend fun delete(id: String) = store.remove(id)
+    override suspend fun create(annotation: Annotation) {
+        store.put(annotation)
+        recorder.upsert(annotation)
+    }
+    override suspend fun update(annotation: Annotation) {
+        val updated = annotation.copy(updatedAt = Clock.System.now())
+        store.put(updated)
+        recorder.upsert(updated)
+    }
+    override suspend fun delete(id: String) {
+        store.remove(id)
+        recorder.deleteAnnotation(id)
+    }
 }
 
-class IdbNoteRepository : NoteRepository {
+class IdbNoteRepository(private val recorder: WebSyncRecorder = WebSyncRecorder()) : NoteRepository {
     private val store = IdbStore("notes", Note.serializer()) { it.id }
     override fun observeNotes(bookId: String): Flow<List<Note>> =
         store.observeAll().map { list -> list.filter { it.bookId == bookId } }
-    override suspend fun upsert(note: Note) = store.put(note)
-    override suspend fun delete(id: String) = store.remove(id)
+    override suspend fun upsert(note: Note) {
+        store.put(note)
+        recorder.upsert(note)
+    }
+    override suspend fun delete(id: String) {
+        store.remove(id)
+        recorder.deleteNote(id)
+    }
 }
 
-class IdbBookmarkRepository : BookmarkRepository {
+class IdbBookmarkRepository(private val recorder: WebSyncRecorder = WebSyncRecorder()) : BookmarkRepository {
     private val store = IdbStore("bookmarks", Bookmark.serializer()) { it.id }
     override fun observeBookmarks(bookId: String): Flow<List<Bookmark>> =
         store.observeAll().map { list -> list.filter { it.bookId == bookId } }
-    override suspend fun add(bookmark: Bookmark) = store.put(bookmark)
-    override suspend fun delete(id: String) = store.remove(id)
+    override suspend fun add(bookmark: Bookmark) {
+        store.put(bookmark)
+        recorder.upsert(bookmark)
+    }
+    override suspend fun delete(id: String) {
+        store.remove(id)
+        recorder.deleteBookmark(id)
+    }
     override suspend fun getForPage(bookId: String, pageIndex: Int): Bookmark? =
         store.all().firstOrNull { it.bookId == bookId && it.pageIndex == pageIndex }
 }
 
-class IdbCollectionRepository : CollectionRepository {
+class IdbCollectionRepository(private val recorder: WebSyncRecorder = WebSyncRecorder()) : CollectionRepository {
     private val cols = IdbStore("collections", Collection.serializer()) { it.id }
     private val linkChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val linksSerializer = ListSerializer(String.serializer())
@@ -134,21 +166,27 @@ class IdbCollectionRepository : CollectionRepository {
         val now = Clock.System.now()
         val c = Collection(id = newId("col"), name = name.trim(), createdAt = now, updatedAt = now)
         cols.put(c)
+        recorder.upsert(c)
         return c
     }
 
     override suspend fun addBook(collectionId: String, bookId: String) {
         val current = loadLinks(collectionId)
-        if (bookId !in current) saveLinks(collectionId, current + bookId)
+        if (bookId !in current) {
+            saveLinks(collectionId, current + bookId)
+            recorder.addBook(collectionId, bookId)
+        }
     }
 
     override suspend fun removeBook(collectionId: String, bookId: String) {
         saveLinks(collectionId, loadLinks(collectionId) - bookId)
+        recorder.removeBook(collectionId, bookId)
     }
 
     override suspend fun deleteCollection(id: String) {
         cols.remove(id)
         saveLinks(id, emptyList())
+        recorder.deleteCollection(id)
     }
 }
 
@@ -160,12 +198,7 @@ actual val platformModule = module {
     single<BookmarkRepository> { IdbBookmarkRepository() }
     single<CollectionRepository> { IdbCollectionRepository() }
     single<OutboxStore> { InMemoryOutboxStore() }
-    // Web stays local-only until the web sync milestone; downloads are inert.
-    single<RemoteChangeApplier> {
-        object : RemoteChangeApplier {
-            override suspend fun apply(changes: List<RemoteChange>) = Unit
-        }
-    }
+    single<RemoteChangeApplier> { IdbChangeApplier() }
     single<CursorStore> { InMemoryCursorStore() }
     single<SessionStorage> { LocalStorageSessionStorage() }
     single<DeviceIdProvider> { LocalStorageDeviceIdProvider() }
