@@ -6,7 +6,9 @@ import com.pagewise.core.repository.CollectionRepository
 import com.pagewise.core.repository.BookRepository
 import com.pagewise.core.repository.NoteRepository
 import com.pagewise.core.repository.ReadingProgressRepository
+import com.pagewise.data.DesktopBookFiles
 import com.pagewise.data.DesktopBookImport
+import com.pagewise.data.StorageReconciler
 import com.pagewise.data.RoomAnnotationRepository
 import com.pagewise.data.RoomBookRepository
 import com.pagewise.data.RoomBookmarkRepository
@@ -23,6 +25,7 @@ import com.pagewise.sync.DeviceIdProvider
 import com.pagewise.sync.FileDeviceIdProvider
 import com.pagewise.sync.InMemoryCursorStore
 import com.pagewise.sync.OutboxStore
+import com.pagewise.sync.PostSyncTask
 import com.pagewise.sync.RemoteChangeApplier
 import com.pagewise.sync.auth.FileSessionStorage
 import com.pagewise.sync.auth.SessionStorage
@@ -39,6 +42,10 @@ actual val platformModule = module {
     single { DesktopBookImport(get(), get()) }
     single<OutboxStore> { RoomOutboxStore(get()) }
     single<RemoteChangeApplier> { RoomChangeApplier(get()) }
+    single<PostSyncTask> {
+        StorageReconciler(get(), get(), get(), DesktopBookFiles(),
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default))
+    }
     single<CursorStore> { InMemoryCursorStore() }
     single<SessionStorage> {
         FileSessionStorage(java.io.File(System.getProperty("user.home"), ".pagewise/session.json"))

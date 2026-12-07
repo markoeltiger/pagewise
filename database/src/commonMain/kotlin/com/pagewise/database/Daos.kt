@@ -22,6 +22,13 @@ interface BookDao {
 
     @Query("DELETE FROM books WHERE id = :id")
     suspend fun delete(id: String)
+
+    @Query("SELECT * FROM books")
+    suspend fun getAll(): List<BookEntity>
+
+    /** Device-local file path update (e.g. after a download); never outbox-recorded. */
+    @Query("UPDATE books SET filePath = :path WHERE id = :id")
+    suspend fun updateFilePath(id: String, path: String)
 }
 
 @Dao

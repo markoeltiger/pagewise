@@ -21,6 +21,7 @@ import com.pagewise.app.settings.SettingsScreen
 import com.pagewise.app.navigation.Destination
 import com.pagewise.app.theme.*
 import com.pagewise.app.ui.AppIcons
+import com.pagewise.sync.PostSyncTask
 import com.pagewise.sync.SyncEngine
 import com.pagewise.sync.auth.AuthApi
 import org.koin.compose.KoinApplication
@@ -37,9 +38,12 @@ fun App(initialBookId: String? = null) {
             // Restore a persisted sync session once per launch (PW-033).
             val auth = koinInject<AuthApi>()
             val syncEngine = koinInject<SyncEngine>()
+            val koin = org.koin.compose.getKoin()
             LaunchedEffect(Unit) {
                 auth.restoreSession()
                 syncEngine.syncNow()
+                // Bound on desktop/Android only (storage reconciliation, PW-035).
+                runCatching { koin.get<PostSyncTask>() }.getOrNull()?.trigger()
             }
             var current by remember {
                 mutableStateOf(if (initialBookId != null) Destination.Reader else Destination.Library)

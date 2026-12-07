@@ -8,6 +8,9 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.call.body
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import io.ktor.client.statement.bodyAsBytes
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
@@ -80,6 +83,28 @@ class StorageApi(
             response.status.value in 500..599 -> UploadResult.Transient("HTTP ${response.status.value}")
             else -> UploadResult.Rejected("HTTP ${response.status.value}: ${response.bodyAsText().take(200)}")
         }
+    }
+
+    /**
+     * Object names under the owner's prefix, or null on a transient failure
+     * (the reconciliation pass simply tries again next launch).
+     */
+    suspend fun listPaths(ownerId: String): List<String>? {
+        val response = try {
+            client.post("${config.url}/storage/v1/object/list/books") {
+                header("apikey", config.publishableKey)
+                header(HttpHeaders.Authorization, "Bearer ${accessToken()}")
+                contentType(ContentType.Application.Json)
+                setBody("{"prefix": "$ownerId/", "limit": 1000}")
+            }
+        } catch (t: Throwable) {
+            return null
+        }
+        if (!response.status.isSuccess()) return null
+        return runCatching {
+            response.body<List<kotlinx.serialization.json.JsonObject>>()
+                .mapNotNull { it["name"]?.jsonPrimitive?.contentOrNull }
+        }.getOrNull()
     }
 
     /** Download a previously stored file; hash is verified by the caller's stored record. */
