@@ -248,20 +248,19 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                                     modifier = Modifier.fillMaxSize(),
                                     contentScale = ContentScale.FillBounds,
                                 )
-                                // Persisted highlights, drawn on one canvas so adding or removing
-                                // a highlight never changes the composition structure.
-                                val pageAnnotations = annotations.filter { it.pageIndex == page }
-                                println("Pagewise: highlights page=$page total=${annotations.size} onPage=${pageAnnotations.size} bounds=${pageAnnotations.firstOrNull()?.bounds?.size}")
-                                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                                    for (a in pageAnnotations) {
-                                        val c = parseHighlightColor(a.color).copy(alpha = 0.35f)
+                                // Persisted highlights (page-space overlay).
+                                BoxWithConstraints(Modifier.fillMaxSize()) {
+                                    val w = maxWidth
+                                    val h = maxHeight
+                                    for (a in annotations.filter { it.pageIndex == page }) {
+                                        val tint = parseHighlightColor(a.color).copy(alpha = 0.35f)
                                         for (b in a.bounds) {
-                                            drawRect(
-                                                color = c,
-                                                topLeft = androidx.compose.ui.geometry.Offset(size.width * b.left, size.height * b.top),
-                                                size = androidx.compose.ui.geometry.Size(
-                                                    size.width * (b.right - b.left), size.height * (b.bottom - b.top),
-                                                ),
+                                            Box(
+                                                Modifier
+                                                    .offset(x = w * b.left, y = h * b.top)
+                                                    .width(w * (b.right - b.left))
+                                                    .height(h * (b.bottom - b.top))
+                                                    .background(tint),
                                             )
                                         }
                                     }
