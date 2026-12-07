@@ -184,7 +184,16 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(Ivory)) {
+    Column(
+        Modifier.fillMaxSize().background(Ivory).pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    println("Pagewise: root pointer ${e.type} at ${e.changes.firstOrNull()?.position}")
+                }
+            }
+        },
+    ) {
         ReaderToolbar(
             title = book!!.title,
             page = currentPage.value,
@@ -261,6 +270,7 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                                     val hPx = constraints.maxHeight.toFloat()
                                     Box(
                                         Modifier.fillMaxSize().pointerInput(page, spans[page]) {
+                                            println("Pagewise: tap detector installed page=$page spans=${spans[page]?.size}")
                                             detectTapGestures { pos ->
                                                 val nx = pos.x / wPx
                                                 val ny = pos.y / hPx
