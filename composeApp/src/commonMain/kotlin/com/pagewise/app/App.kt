@@ -41,6 +41,7 @@ fun App(initialBookId: String? = null) {
             val koin = org.koin.compose.getKoin()
             LaunchedEffect(Unit) {
                 auth.restoreSession()
+                syncEngine.retryParked()
                 syncEngine.syncNow()
                 // Storage reconciliation (PW-035): Room-based on desktop/Android,
                 // IndexedDB-based on web.

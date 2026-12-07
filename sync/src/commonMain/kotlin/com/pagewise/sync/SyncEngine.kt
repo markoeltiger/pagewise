@@ -38,6 +38,19 @@ class SyncEngine(
         scope.launch { syncNow() }
     }
 
+    /**
+     * Gives operations parked by an older build (attempts exhausted) one fresh try.
+     * Called once per launch; a still-failing op parks again after a single attempt.
+     */
+    suspend fun retryParked(maxAttempts: Int = 5) {
+        runCatching {
+            for (op in outbox.pending(Instant.DISTANT_FUTURE)) {
+                val (attempts, _) = outbox.attemptsOf(op.operationId)
+                if (attempts >= maxAttempts) outbox.markAttempt(op.operationId, 0, null, null)
+            }
+        }
+    }
+
     suspend fun syncNow(): SyncStatus {
         if (!hasSession()) {
             return SyncStatus(SyncState.DISABLED).also { _status.value = it }
