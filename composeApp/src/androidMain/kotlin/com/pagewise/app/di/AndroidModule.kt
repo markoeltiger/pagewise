@@ -60,6 +60,9 @@ actual val platformModule = module {
         FileDeviceIdProvider(java.io.File(AndroidContextHolder.context.filesDir, "pagewise-device-id"))
     }
     single<BookFileSource> {
-        BookFileSource { fileId -> runCatching { java.io.File(fileId).readBytes() }.getOrNull() }
+        object : BookFileSource {
+            override suspend fun bytesFor(fileId: String): ByteArray? =
+                runCatching { java.io.File(fileId).readBytes() }.getOrNull()
+        }
     }
 }
