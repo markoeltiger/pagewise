@@ -3,8 +3,16 @@
 // (keyed by SHA-256) and kept alive in window._pagewiseDocs until close().
 // All return values crossing to Kotlin/Wasm are primitives or JSON strings.
 window.pagewisePdf = (() => {
-  pdfjsLib.GlobalWorkerOptions.workerSrc =
-    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  // pdf.js loads async (it must not block app start); wait for it on first use.
+  async function lib() {
+    while (!window.pdfjsLib) await new Promise((r) => setTimeout(r, 50));
+    if (!window._pagewisePdfWorkerSet) {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      window._pagewisePdfWorkerSet = true;
+    }
+    return window.pdfjsLib;
+  }
   const docs = {};
   window._pagewiseDocs = docs;
 
@@ -12,7 +20,7 @@ window.pagewisePdf = (() => {
     if (!docs[hash]) {
       const buf = await window.pagewiseIdb.get("files", hash);
       if (!buf) return null;
-      docs[hash] = await pdfjsLib.getDocument({ data: buf }).promise;
+      docs[hash] = await (await lib()).getDocument({ data: buf }).promise;
     }
     return docs[hash];
   }
