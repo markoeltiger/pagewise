@@ -11,12 +11,14 @@ class FileSessionStorage(private val file: File) : SessionStorage {
         runCatching { json.decodeFromString(AuthSession.serializer(), file.readText()) }.getOrNull()
     }
 
-    override suspend fun save(session: AuthSession?) = synchronized(this) {
-        if (session == null) {
-            file.delete()
-        } else {
-            file.parentFile?.mkdirs()
-            file.writeText(json.encodeToString(AuthSession.serializer(), session))
+    override suspend fun save(session: AuthSession?) {
+        synchronized(this) {
+            if (session == null) {
+                file.delete()
+            } else {
+                file.parentFile?.mkdirs()
+                file.writeText(json.encodeToString(AuthSession.serializer(), session))
+            }
         }
     }
 }
