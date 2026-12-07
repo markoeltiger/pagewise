@@ -107,6 +107,9 @@ class AuthApi(
         val stored = storage.load() ?: return null
         return try {
             refresh(stored.refreshToken)
+        } catch (e: AuthException.Network) {
+            // Transient failure: keep the stored session so the next launch can retry.
+            null
         } catch (e: AuthException) {
             persist(null)
             null
@@ -116,6 +119,10 @@ class AuthApi(
     /** A valid access token, refreshing the stored session when needed. */
     suspend fun requireAccessToken(): String {
         val s = session ?: storage.load() ?: throw AuthException.NotAuthenticated()
+        val issued = sessionIssuedAtMs
+        if (session != null && issued != null &&
+            nowMs() < issued + (s.expiresInSeconds - 60) * 1000
+        ) return s.accessToken
         return refresh(s.refreshToken).accessToken
     }
 
@@ -154,8 +161,12 @@ class AuthApi(
         )
     }
 
+    private var sessionIssuedAtMs: Long? = null
+    private fun nowMs(): Long = kotlin.time.Clock.System.now().toEpochMilliseconds()
+
     private suspend fun persist(s: AuthSession?) {
         session = s
+        sessionIssuedAtMs = if (s != null) nowMs() else null
         storage.save(s)
     }
 
