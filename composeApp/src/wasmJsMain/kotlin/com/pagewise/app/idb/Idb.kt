@@ -47,8 +47,8 @@ class IdbStore<T>(
     }
 
     suspend fun get(key: String): T? =
-        (idbGet(store, key).await() as? String)
-            ?.let { runCatching { idbJson.decodeFromString(serializer, it) }.getOrNull() }
+        (idbGet(store, key).await() as? kotlin.js.JsString)
+            ?.toString()?.let { runCatching { idbJson.decodeFromString(serializer, it) }.getOrNull() }
 
     suspend fun put(value: T) {
         idbPut(store, keyOf(value), idbJson.encodeToString(serializer, value)).await()

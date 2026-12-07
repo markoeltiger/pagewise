@@ -109,8 +109,8 @@ class IdbCollectionRepository : CollectionRepository {
     }
 
     private suspend fun loadLinks(collectionId: String): List<String> =
-        (idbGet("links", collectionId).await() as? String)
-            ?.let { runCatching { idbJson.decodeFromString(linksSerializer, it) }.getOrNull() }
+        (idbGet("links", collectionId).await() as? kotlin.js.JsString)
+            ?.toString()?.let { runCatching { idbJson.decodeFromString(linksSerializer, it) }.getOrNull() }
             ?: emptyList()
 
     private suspend fun saveLinks(collectionId: String, bookIds: List<String>) {

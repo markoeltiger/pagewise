@@ -31,7 +31,7 @@ actual fun rememberPdfImport(onImported: (String) -> Unit): () -> Unit {
     val scope = rememberCoroutineScope()
     return {
         scope.launch {
-            val raw = pagewisePickPdf().await() as? String ?: return@launch
+            val raw = (pagewisePickPdf().await() as? kotlin.js.JsString)?.toString() ?: return@launch
             val picked = runCatching { idbJson.decodeFromString<PickedFile>(raw) }.getOrNull()
                 ?: return@launch
             val existing = books.observeBooks().first().firstOrNull { it.fileId == picked.hash }
