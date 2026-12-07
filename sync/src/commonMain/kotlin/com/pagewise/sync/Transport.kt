@@ -60,4 +60,13 @@ object SyncTables {
         "collection_book", "bookmark" -> false
         else -> true
     }
+
+    /** PostgREST on_conflict target when the natural key is not the PK. */
+    fun onConflictFor(entityType: String): String? = when (entityType) {
+        "reading_progress" -> "book_id,device_id"
+        else -> null
+    }
+
+    /** Entities whose rows carry owner_id (collection_books inherits via its parents). */
+    fun hasOwnerColumn(entityType: String): Boolean = entityType != "collection_book"
 }

@@ -37,7 +37,13 @@ val appModule = module {
     single { AuthApi(get(), get()) }
     single { com.pagewise.app.settings.AuthController(get(), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
     // OutboxStore/CursorStore come from platformModule (Room on desktop/Android, memory on web).
-    single { PostgRestTransport(get(), accessToken = { get<AuthApi>().requireAccessToken() }) }
+    single {
+        PostgRestTransport(
+            get(),
+            accessToken = { get<AuthApi>().requireAccessToken() },
+            ownerId = { get<AuthApi>().currentSession?.user?.id },
+        )
+    }
     single {
         SyncEngine(
             uploader = OutboxUploader(get(), get<PostgRestTransport>()),

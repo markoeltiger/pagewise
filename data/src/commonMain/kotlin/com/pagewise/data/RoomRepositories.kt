@@ -18,12 +18,14 @@ import com.pagewise.database.BookEntity
 import com.pagewise.database.CollectionBookEntity
 import com.pagewise.database.CollectionEntity
 import com.pagewise.database.PagewiseDatabase
+import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlin.time.Clock
 import java.util.UUID
 
 class RoomBookRepository(private val db: PagewiseDatabase) : BookRepository {
+    private val outbox = SyncRecorder(db)
     override fun observeBooks(): Flow<List<Book>> =
         db.bookDao().observeBooks().map { list -> list.map { it.toDomain() } }
 
@@ -39,25 +41,34 @@ class RoomBookRepository(private val db: PagewiseDatabase) : BookRepository {
             readingStatus = ReadingStatus.UNREAD.name,
             createdAtEpochMs = now, updatedAtEpochMs = now,
         )
-        db.bookDao().upsert(entity)
+        db.withTransaction {
+            db.bookDao().upsert(entity)
+            outbox.upsert(entity)
+        }
         return entity.toDomain()
     }
 
     override suspend fun updateBook(book: Book) {
         val existing = db.bookDao().getById(book.id) ?: return
-        db.bookDao().upsert(
-            existing.copy(
-                title = book.title, author = book.author, description = book.description,
-                readingStatus = book.readingStatus.name,
-                updatedAtEpochMs = Clock.System.now().toEpochMilliseconds(),
-            )
+        val updated = existing.copy(
+            title = book.title, author = book.author, description = book.description,
+            readingStatus = book.readingStatus.name,
+            updatedAtEpochMs = Clock.System.now().toEpochMilliseconds(),
         )
+        db.withTransaction {
+            db.bookDao().upsert(updated)
+            outbox.upsert(updated)
+        }
     }
 
-    override suspend fun deleteBook(id: String) = db.bookDao().delete(id)
+    override suspend fun deleteBook(id: String) = db.withTransaction {
+        db.bookDao().delete(id)
+        outbox.deleteBook(id)
+    }
 }
 
 class RoomCollectionRepository(private val db: PagewiseDatabase) : CollectionRepository {
+    private val outbox = SyncRecorder(db)
     override fun observeCollections(): Flow<List<Collection>> =
         db.collectionDao().observeAll().map { list -> list.map { it.toDomain() } }
 
@@ -70,60 +81,101 @@ class RoomCollectionRepository(private val db: PagewiseDatabase) : CollectionRep
             id = UUID.randomUUID().toString(), name = name.trim(),
             createdAtEpochMs = now, updatedAtEpochMs = now,
         )
-        db.collectionDao().upsert(entity)
+        db.withTransaction {
+            db.collectionDao().upsert(entity)
+            outbox.upsert(entity)
+        }
         return entity.toDomain()
     }
 
-    override suspend fun addBook(collectionId: String, bookId: String) =
-        db.collectionDao().addBook(CollectionBookEntity(collectionId, bookId))
+    override suspend fun addBook(collectionId: String, bookId: String) = db.withTransaction {
+        val link = CollectionBookEntity(collectionId, bookId)
+        db.collectionDao().addBook(link)
+        outbox.addBook(link)
+    }
 
-    override suspend fun removeBook(collectionId: String, bookId: String) =
+    override suspend fun removeBook(collectionId: String, bookId: String) = db.withTransaction {
         db.collectionDao().removeBook(collectionId, bookId)
+        outbox.removeBook(CollectionBookEntity(collectionId, bookId))
+    }
 
-    override suspend fun deleteCollection(id: String) {
+    override suspend fun deleteCollection(id: String) = db.withTransaction {
         db.collectionDao().deleteLinks(id)
         db.collectionDao().delete(id)
+        outbox.deleteCollection(id)
     }
 }
 
 class RoomReadingProgressRepository(private val db: PagewiseDatabase) : ReadingProgressRepository {
-    override suspend fun saveProgress(progress: ReadingProgress) =
-        db.readingProgressDao().upsert(progress.toEntity())
+    private val outbox = SyncRecorder(db)
+    override suspend fun saveProgress(progress: ReadingProgress) = db.withTransaction {
+        val entity = progress.toEntity()
+        db.readingProgressDao().upsert(entity)
+        outbox.upsert(entity)
+    }
 
     override suspend fun getProgress(bookId: String, deviceId: String): ReadingProgress? =
         db.readingProgressDao().get(bookId, deviceId)?.toDomain()
 }
 
 class RoomAnnotationRepository(private val db: PagewiseDatabase) : AnnotationRepository {
+    private val outbox = SyncRecorder(db)
     override fun observeAnnotations(bookId: String): Flow<List<Annotation>> =
         db.annotationDao().observeForBook(bookId).map { list -> list.map { it.toDomain() } }
 
     override fun observeAll(): Flow<List<Annotation>> =
         db.annotationDao().observeAll().map { list -> list.map { it.toDomain() } }
 
-    override suspend fun create(annotation: Annotation) = db.annotationDao().upsert(annotation.toEntity())
+    override suspend fun create(annotation: Annotation) = db.withTransaction {
+        val entity = annotation.toEntity()
+        db.annotationDao().upsert(entity)
+        outbox.upsert(entity)
+    }
 
-    override suspend fun update(annotation: Annotation) = db.annotationDao().upsert(annotation.toEntity())
+    override suspend fun update(annotation: Annotation) = db.withTransaction {
+        val entity = annotation.toEntity()
+        db.annotationDao().upsert(entity)
+        outbox.upsert(entity)
+    }
 
-    override suspend fun delete(id: String) = db.annotationDao().delete(id)
+    override suspend fun delete(id: String) = db.withTransaction {
+        db.annotationDao().delete(id)
+        outbox.deleteAnnotation(id)
+    }
 }
 
 class RoomNoteRepository(private val db: PagewiseDatabase) : NoteRepository {
+    private val outbox = SyncRecorder(db)
     override fun observeNotes(bookId: String): Flow<List<Note>> =
         db.noteDao().observeForBook(bookId).map { list -> list.map { it.toDomain() } }
 
-    override suspend fun upsert(note: Note) = db.noteDao().upsert(note.toEntity())
+    override suspend fun upsert(note: Note) = db.withTransaction {
+        val entity = note.toEntity()
+        db.noteDao().upsert(entity)
+        outbox.upsert(entity)
+    }
 
-    override suspend fun delete(id: String) = db.noteDao().delete(id)
+    override suspend fun delete(id: String) = db.withTransaction {
+        db.noteDao().delete(id)
+        outbox.deleteNote(id)
+    }
 }
 
 class RoomBookmarkRepository(private val db: PagewiseDatabase) : BookmarkRepository {
+    private val outbox = SyncRecorder(db)
     override fun observeBookmarks(bookId: String): Flow<List<Bookmark>> =
         db.bookmarkDao().observeForBook(bookId).map { list -> list.map { it.toDomain() } }
 
-    override suspend fun add(bookmark: Bookmark) = db.bookmarkDao().upsert(bookmark.toEntity())
+    override suspend fun add(bookmark: Bookmark) = db.withTransaction {
+        val entity = bookmark.toEntity()
+        db.bookmarkDao().upsert(entity)
+        outbox.upsert(entity)
+    }
 
-    override suspend fun delete(id: String) = db.bookmarkDao().delete(id)
+    override suspend fun delete(id: String) = db.withTransaction {
+        db.bookmarkDao().delete(id)
+        outbox.deleteBookmark(id)
+    }
 
     override suspend fun getForPage(bookId: String, pageIndex: Int): Bookmark? =
         db.bookmarkDao().getForPage(bookId, pageIndex)?.toDomain()

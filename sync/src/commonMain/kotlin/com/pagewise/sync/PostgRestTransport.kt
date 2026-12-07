@@ -34,6 +34,7 @@ class PostgRestTransport(
     private val accessToken: suspend () -> String,
     client: HttpClient? = null,
     private val now: () -> kotlinx.datetime.Instant = { Clock.System.now() },
+    private val ownerId: suspend () -> String? = { null },
 ) : SyncTransport {
     private val json = Json { ignoreUnknownKeys = true }
     private val client = client ?: HttpClient {
@@ -53,18 +54,27 @@ class PostgRestTransport(
             return deleteRow(table, payload)
         }
         val body = when (operation.kind) {
-            SyncOperation.Kind.UPSERT -> payload
+            SyncOperation.Kind.UPSERT -> buildJsonObject {
+                payload.forEach { (k, v) -> put(k, v) }
+                // Server derives nothing from the client except the row itself; the owner
+                // comes from the active session so RLS accepts the row (ADR-0003).
+                if (SyncTables.hasOwnerColumn(operation.entityType)) {
+                    ownerId()?.let { put("owner_id", JsonPrimitive(it)) }
+                }
+            }
             SyncOperation.Kind.DELETE -> buildJsonObject {
                 payload["id"]?.let { put("id", it) }
                 put("deleted_at", JsonPrimitive(now().toString()))
             }
         }
-        if (body["id"] == null) return UploadOutcome.Rejected("payload has no id")
+        val onConflict = SyncTables.onConflictFor(operation.entityType)
+        if (body["id"] == null && onConflict == null) return UploadOutcome.Rejected("payload has no id")
         val response = try {
             client.post(restUrl(table)) {
                 header("apikey", config.publishableKey)
                 header(HttpHeaders.Authorization, "Bearer ${accessToken()}")
                 header(HttpHeaders.Prefer, "resolution=merge-duplicates")
+                if (onConflict != null) parameter("on_conflict", onConflict)
                 contentType(ContentType.Application.Json)
                 setBody(body.toString())
             }
