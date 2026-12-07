@@ -14,8 +14,6 @@ import com.pagewise.sync.RemoteChange
 import com.pagewise.sync.RemoteChangeApplier
 import com.pagewise.sync.SyncEngine
 import com.pagewise.sync.auth.AuthApi
-import com.pagewise.sync.auth.InMemorySessionStorage
-import com.pagewise.sync.auth.SessionStorage
 import com.pagewise.sync.auth.SupabaseConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,7 +37,7 @@ val appModule = module {
     // Sync stack (PW-033/036/037/039). Inert until the user signs in: the
     // engine reports DISABLED and no network calls are made.
     single { SupabaseConfig.default() }
-    single<SessionStorage> { InMemorySessionStorage() }
+    // SessionStorage comes from platformModule (file on desktop/Android, memory on web).
     single { AuthApi(get(), get()) }
     single { com.pagewise.app.settings.AuthController(get(), CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
     single<OutboxStore> { InMemoryOutboxStore() }

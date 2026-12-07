@@ -21,7 +21,10 @@ import com.pagewise.app.settings.SettingsScreen
 import com.pagewise.app.navigation.Destination
 import com.pagewise.app.theme.*
 import com.pagewise.app.ui.AppIcons
+import com.pagewise.sync.SyncEngine
+import com.pagewise.sync.auth.AuthApi
 import org.koin.compose.KoinApplication
+import org.koin.compose.koinInject
 
 /**
  * App shell: dark icon rail + content, matched to Mark's reference design.
@@ -31,6 +34,13 @@ import org.koin.compose.KoinApplication
 fun App(initialBookId: String? = null) {
     KoinApplication(application = { modules(appModule, platformModule) }) {
         PagewiseTheme {
+            // Restore a persisted sync session once per launch (PW-033).
+            val auth = koinInject<AuthApi>()
+            val syncEngine = koinInject<SyncEngine>()
+            LaunchedEffect(Unit) {
+                auth.restoreSession()
+                syncEngine.syncNow()
+            }
             var current by remember {
                 mutableStateOf(if (initialBookId != null) Destination.Reader else Destination.Library)
             }

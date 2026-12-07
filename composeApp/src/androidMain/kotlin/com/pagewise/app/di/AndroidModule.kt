@@ -17,6 +17,8 @@ import com.pagewise.data.RoomReadingProgressRepository
 import com.pagewise.database.PagewiseDatabase
 import com.pagewise.database.createDatabase
 import com.pagewise.database.initDatabase
+import com.pagewise.sync.auth.FileSessionStorage
+import com.pagewise.sync.auth.SessionStorage
 import org.koin.dsl.module
 
 /** Set by MainActivity before the app composes. */
@@ -39,4 +41,7 @@ actual val platformModule = module {
     single<BookmarkRepository> { RoomBookmarkRepository(get()) }
     single<CollectionRepository> { RoomCollectionRepository(get()) }
     single { AndroidBookImport(AndroidContextHolder.context, get()) }
+    single<SessionStorage> {
+        FileSessionStorage(java.io.File(AndroidContextHolder.context.filesDir, "pagewise-session.json"))
+    }
 }
