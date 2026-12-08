@@ -9,9 +9,25 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.Modifier
 import com.pagewise.app.theme.*
 import com.pagewise.sync.SyncEngine
+import com.pagewise.core.export.ExportedCollection
+import com.pagewise.core.export.LibraryExport
+import com.pagewise.core.export.LibraryExporter
+import com.pagewise.core.repository.AnnotationRepository
+import com.pagewise.core.repository.BookRepository
+import com.pagewise.core.repository.BookmarkRepository
+import com.pagewise.core.repository.CollectionRepository
+import com.pagewise.core.repository.NoteRepository
+import com.pagewise.app.notebook.exportTextFile
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 /** Settings (PW-008 navigation destination). Preferences land with M3+; sync with M5. */
@@ -34,6 +50,39 @@ fun SettingsScreen() {
             val engine = koinInject<SyncEngine>()
             val status by engine.status.collectAsState()
             SyncStatusIndicator(status, onRetry = engine::retry)
+        }
+        Section("Data") {
+            val scope = rememberCoroutineScope()
+            val books = koinInject<BookRepository>()
+            val collections = koinInject<CollectionRepository>()
+            val notes = koinInject<NoteRepository>()
+            val annotations = koinInject<AnnotationRepository>()
+            val bookmarks = koinInject<BookmarkRepository>()
+            var message by remember { mutableStateOf<String?>(null) }
+            Row2("Export library", "Books, collections, notes, highlights and bookmarks as JSON. Your PDFs are not changed.")
+            Spacer(Modifier.height(Spacing.sm))
+            Text(
+                "Export library (JSON)", color = Terracotta, style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.clickable {
+                    scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+                        val bookList = books.observeBooks().first()
+                        val cols = collections.observeCollections().first().map {
+                            ExportedCollection(it, collections.observeCollectionBookIds(it.id).first())
+                        }
+                        val export = LibraryExport(
+                            exportedAt = kotlin.time.Clock.System.now().toString(),
+                            books = bookList,
+                            collections = cols,
+                            notes = bookList.flatMap { notes.observeNotes(it.id).first() },
+                            annotations = annotations.observeAll().first(),
+                            bookmarks = bookList.flatMap { bookmarks.observeBookmarks(it.id).first() },
+                        )
+                        val ok = exportTextFile("pagewise-library.json", LibraryExporter.toJson(export))
+                        message = if (ok) "Exported ${bookList.size} book(s)." else "Export was cancelled or is not available here."
+                    }
+                }.padding(vertical = Spacing.sm),
+            )
+            message?.let { Text(it, color = InkSecondary, style = MaterialTheme.typography.bodyMedium) }
         }
         Section("About") {
             Row2("Pagewise", "v0.1.0 · AGPL-3.0 · github.com/markoeltiger/pagewise")

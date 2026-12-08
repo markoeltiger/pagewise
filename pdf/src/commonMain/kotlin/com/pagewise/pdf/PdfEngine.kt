@@ -6,6 +6,9 @@ sealed interface PdfSource {
     data class LocalFile(val path: String) : PdfSource
 }
 
+/** Thrown by [PdfEngine.open] when the file is missing, corrupt, encrypted or not a PDF. */
+class PdfOpenException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
 data class PdfPageSize(val width: Float, val height: Float)
 
 data class PdfSearchResult(

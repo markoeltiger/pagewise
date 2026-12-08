@@ -18,25 +18,67 @@ object PdfBoxAndroidHolder {
     @Volatile var context: Context? = null
 }
 
-class AndroidPdfDocument(private val file: File) : PdfDocument {
-    private val fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
-    private val renderer = PdfRenderer(fd)
+class AndroidPdfDocument private constructor(
+    private val file: File,
+    private val fd: ParcelFileDescriptor,
+    private val renderer: PdfRenderer,
+) : PdfDocument {
     private val mutex = Mutex()
+    @Volatile private var closed = false
 
-    override val pageCount: Int get() = renderer.pageCount
+    companion object {
+        /** Largest bitmap edge we will allocate; zoomed renders are capped to avoid OOM. */
+        private const val MAX_EDGE_PX = 4096
+
+        /** Opens [file]; any failure becomes a [PdfOpenException] and leaves nothing open. */
+        fun open(file: File): AndroidPdfDocument {
+            if (!file.exists() || !file.isFile) throw PdfOpenException("PDF file not found")
+            if (file.length() == 0L) throw PdfOpenException("PDF file is empty")
+            var fd: ParcelFileDescriptor? = null
+            try {
+                fd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+                val renderer = PdfRenderer(fd)
+                if (renderer.pageCount <= 0) {
+                    renderer.close()
+                    throw PdfOpenException("PDF has no pages")
+                }
+                return AndroidPdfDocument(file, fd, renderer)
+            } catch (e: PdfOpenException) {
+                runCatching { fd?.close() }
+                throw e
+            } catch (e: SecurityException) {
+                runCatching { fd?.close() }
+                throw PdfOpenException("PDF is password protected or cannot be read", e)
+            } catch (e: Exception) {
+                runCatching { fd?.close() }
+                throw PdfOpenException("Not a valid PDF file", e)
+            }
+        }
+    }
+
+    override val pageCount: Int get() = if (closed) 0 else renderer.pageCount
+
+    private fun checkOpen(pageIndex: Int) {
+        check(!closed) { "PDF document is closed" }
+        require(pageIndex in 0 until renderer.pageCount) { "Page $pageIndex out of range" }
+    }
 
     override suspend fun pageSize(pageIndex: Int): PdfPageSize = mutex.withLock {
+        checkOpen(pageIndex)
         renderer.openPage(pageIndex).use { PdfPageSize(it.width.toFloat(), it.height.toFloat()) }
     }
 
     override suspend fun renderPagePng(pageIndex: Int, scale: Float): ByteArray =
         withContext(Dispatchers.IO) {
             mutex.withLock {
+                checkOpen(pageIndex)
                 renderer.openPage(pageIndex).use { page ->
-                    val bitmap = Bitmap.createBitmap(
-                        (page.width * scale).toInt(), (page.height * scale).toInt(),
-                        Bitmap.Config.ARGB_8888,
-                    )
+                    // Cap the longest edge so a high zoom cannot exhaust memory.
+                    val capped = minOf(scale, MAX_EDGE_PX.toFloat() / maxOf(page.width, page.height))
+                    val w = (page.width * capped).toInt().coerceAtLeast(1)
+                    val h = (page.height * capped).toInt().coerceAtLeast(1)
+                    val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                    bitmap.eraseColor(android.graphics.Color.WHITE)
                     page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                     ByteArrayOutputStream().use { out ->
                         bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
@@ -124,15 +166,17 @@ class AndroidPdfDocument(private val file: File) : PdfDocument {
     }
 
     override fun close() {
-        renderer.close()
-        fd.close()
+        if (closed) return
+        closed = true
+        runCatching { renderer.close() }
+        runCatching { fd.close() }
     }
 }
 
 class AndroidPdfEngine : PdfEngine {
     override suspend fun open(source: PdfSource): PdfDocument = withContext(Dispatchers.IO) {
         when (source) {
-            is PdfSource.LocalFile -> AndroidPdfDocument(File(source.path))
+            is PdfSource.LocalFile -> AndroidPdfDocument.open(File(source.path))
         }
     }
 }
