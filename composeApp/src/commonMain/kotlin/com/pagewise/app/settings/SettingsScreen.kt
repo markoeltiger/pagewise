@@ -82,6 +82,35 @@ fun SettingsScreen() {
                     }
                 }.padding(vertical = Spacing.sm),
             )
+            val auth = koinInject<com.pagewise.sync.auth.AuthApi>()
+            val cloud = koinInject<com.pagewise.sync.CloudDataService>()
+            var confirmWipe by remember { mutableStateOf(false) }
+            Text(
+                "Delete my cloud data", color = Terracotta, style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.clickable { confirmWipe = true }.padding(vertical = Spacing.sm),
+            )
+            if (confirmWipe) {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { confirmWipe = false },
+                    title = { Text("Delete cloud data?", style = MaterialTheme.typography.titleLarge) },
+                    text = { Text("This removes your synced books, files, notes, highlights and collections from the server. Data on this device stays. This cannot be undone.") },
+                    confirmButton = {
+                        androidx.compose.material3.TextButton(onClick = {
+                            confirmWipe = false
+                            scope.launch(kotlinx.coroutines.Dispatchers.Default) {
+                                val owner = auth.currentSession?.user?.id
+                                message = if (owner == null) "Sign in first to delete cloud data." else when (val r = cloud.deleteAll(owner)) {
+                                    is com.pagewise.sync.CloudDeleteResult.Done -> "Cloud data deleted (${r.files} file(s))."
+                                    is com.pagewise.sync.CloudDeleteResult.Failed -> "Could not delete: ${r.reason}"
+                                }
+                            }
+                        }) { Text("Delete", color = Terracotta) }
+                    },
+                    dismissButton = {
+                        androidx.compose.material3.TextButton(onClick = { confirmWipe = false }) { Text("Cancel") }
+                    },
+                )
+            }
             message?.let { Text(it, color = InkSecondary, style = MaterialTheme.typography.bodyMedium) }
         }
         Section("About") {

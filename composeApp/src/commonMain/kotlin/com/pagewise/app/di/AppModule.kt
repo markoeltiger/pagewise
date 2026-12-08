@@ -38,9 +38,18 @@ val appModule = module {
             get(),
             accessToken = { get<AuthApi>().requireAccessToken() },
             ownerId = { get<AuthApi>().currentSession?.user?.id },
+            afterTombstone = { type, id ->
+                // Deleting a book also removes its cloud file (PW-042).
+                val owner = get<AuthApi>().currentSession?.user?.id
+                if (type == "book" && owner != null) {
+                    val storage = get<StorageApi>()
+                    storage.delete(storage.pathFor(owner, id))
+                }
+            },
         )
     }
     single { StorageApi(get(), accessToken = { get<AuthApi>().requireAccessToken() }) }
+    single { com.pagewise.sync.CloudDataService(get(), accessToken = { get<AuthApi>().requireAccessToken() }, storage = get()) }
     single {
         BookUploadService(get(), get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default))
     }

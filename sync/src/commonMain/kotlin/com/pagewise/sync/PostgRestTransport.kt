@@ -36,6 +36,8 @@ class PostgRestTransport(
     client: HttpClient? = null,
     private val now: () -> kotlinx.datetime.Instant = { Clock.System.now() },
     private val ownerId: suspend () -> String? = { null },
+    /** Runs after a soft delete is acknowledged, e.g. to remove the book's cloud file (PW-042). */
+    private val afterTombstone: suspend (entityType: String, id: String) -> Unit = { _, _ -> },
 ) : SyncTransport {
     private val json = Json { ignoreUnknownKeys = true }
     private val client = client ?: HttpClient {
@@ -121,7 +123,10 @@ class PostgRestTransport(
             return UploadOutcome.Transient("network: ${t.message}")
         }
         return when {
-            response.status.isSuccess() -> UploadOutcome.Acked
+            response.status.isSuccess() -> {
+                runCatching { afterTombstone(entityType, id) } // best effort; reconciliation is the backstop
+                UploadOutcome.Acked
+            }
             response.status.value in 500..599 -> UploadOutcome.Transient("HTTP ${response.status.value}")
             else -> UploadOutcome.Rejected("HTTP ${response.status.value}: ${response.bodyAsText().take(200)}")
         }
