@@ -5,6 +5,7 @@ import com.pagewise.sync.storage.StorageApi
 import io.ktor.client.HttpClient
 import io.ktor.client.request.delete
 import io.ktor.client.request.header
+import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
@@ -34,7 +35,7 @@ class CloudDataService(
                 client.delete("${config.url}/rest/v1/$t") {
                     header("apikey", config.publishableKey)
                     header(HttpHeaders.Authorization, "Bearer ${accessToken()}")
-                    io.ktor.client.request.parameter("owner_id", "eq.$ownerId")
+                    parameter("owner_id", "eq.$ownerId")
                 }
             } catch (t2: Throwable) {
                 return CloudDeleteResult.Failed("network: ${t2.message}")
