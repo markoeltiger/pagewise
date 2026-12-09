@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.pagewise.app.newId
+import com.pagewise.core.export.buildNotesMarkdown
 import com.pagewise.app.theme.*
 import com.pagewise.core.model.Annotation
 import com.pagewise.core.model.Note
@@ -273,31 +274,4 @@ private fun HighlightsList(
             }
         }
     }
-}
-
-
-/** Markdown export of a book's notes and highlights (PW-031). */
-internal fun buildNotesMarkdown(
-    bookTitle: String,
-    notes: List<Note>,
-    highlights: List<Annotation>,
-): String {
-    val sb = StringBuilder("# Notes on ").append(bookTitle).append("\n\n")
-    if (notes.isNotEmpty()) {
-        sb.append("## Notes\n\n")
-        for (n in notes.sortedBy { it.pageIndex ?: Int.MAX_VALUE }) {
-            val page = n.pageIndex?.let { " (p. ${it + 1})" } ?: ""
-            sb.append("- ").append(n.content).append(page).append("\n")
-        }
-        sb.append("\n")
-    }
-    if (highlights.isNotEmpty()) {
-        sb.append("## Highlights\n\n")
-        for (h in highlights.sortedBy { it.pageIndex }) {
-            sb.append("> ").append(h.selectedText ?: "").append("\n\n")
-            h.note?.takeIf { it.isNotBlank() }?.let { sb.append("Comment: ").append(it).append("\n") }
-            sb.append("— page ").append(h.pageIndex + 1).append("\n\n")
-        }
-    }
-    return sb.toString()
 }
