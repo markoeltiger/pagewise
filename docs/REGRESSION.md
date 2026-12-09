@@ -41,7 +41,7 @@ device, a browser or a person; **none** = nothing checks it.
 | Sync down: remote change reaches the device | auto (ChangeDownloader, CrossDeviceSyncTest) | auto | manual |
 | Conflict: two edits at the same revision | auto | auto | manual |
 | Delete a book propagates as a tombstone | auto (unit) | auto (unit) | manual |
-| Delete a book also removes the cloud file | partial (the wipe requests are tested; the tombstone-to-file hook is code-only) | partial | partial |
+| Delete a book also removes the cloud file | auto (BookFileCleanupTest + CloudDataServiceTest) | auto | auto (same shared code) |
 | Offline queue drains after the network returns | auto (outbox tests) | auto | manual (verified once by the QA pass) |
 | Delete all cloud data from Settings | none (UI) | none (UI) | none (UI) |
 | Web reload keeps the library | n/a | n/a | manual (verified once) |
@@ -54,12 +54,12 @@ device, a browser or a person; **none** = nothing checks it.
    harness, so every gesture and every screen is verified by a person or a
    screenshot. The screenshot job proves the app launches and renders, nothing
    more.
-2. **The tombstone-to-file hook is untested.** `CloudDataServiceTest` now pins the
-   delete-all requests (six table deletes in order with the owner filter, one list
-   call, one delete per file, a failed table stops before files, an unlistable
-   folder fails instead of reporting success), but the `afterTombstone` wiring
-   that removes a book's file when the book row is deleted still rests on
-   reading the code.
+2. **Storage cleanup is tested at the request level, not against a real bucket.**
+   `CloudDataServiceTest` and `BookFileCleanupTest` pin the requests (six table
+   deletes in order with the owner filter, one list call, one delete per file, a
+   failed table stops before files, an unlistable folder fails instead of
+   reporting success, and only a book tombstone deletes a file). Whether the real
+   bucket accepts those deletes has only been exercised by hand.
 3. **The web client has no automated browser test.** It builds and deploys; the
    only browser checks so far were manual QA passes.
 4. **Sign-in against the real project** is manual. The auth tests use a fake
