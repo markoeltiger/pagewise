@@ -51,8 +51,12 @@ look like is not covered here; that needs dashboard access.
    set response headers, so `index.html` carries the policy in a meta tag: no
    third-party script, no inline script, `'wasm-unsafe-eval'` for the Kotlin/Wasm
    app, `'unsafe-inline'` for styles only (Compose writes inline style
-   attributes), and network access limited to the app's own origin plus
-   `*.supabase.co`. `scripts/check-web-build.py` fails the web job if the
+   attributes), and network access limited to the app's own origin, the user's
+   Supabase project (`*.supabase.co`) and `fonts.gstatic.com`, where Skia fetches
+   a Noto fallback font for glyphs the bundled fonts miss. That last one is the
+   web client's only third-party request: it sends Google the set of missing
+   code points, never document content. Vendoring that font locally would remove
+   it. `scripts/check-web-build.py` fails the web job if the
    packaged page loses the policy or gains an inline script. A meta-tag policy
    cannot cover `frame-ancestors`, and a self-hosted build on a custom Supabase
    domain has to extend `connect-src`/`img-src` (see `docs/SELF-HOSTING.md`).
