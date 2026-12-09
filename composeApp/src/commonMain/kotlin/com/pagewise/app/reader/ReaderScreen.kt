@@ -33,6 +33,7 @@ import com.pagewise.app.deviceId
 import com.pagewise.app.newId
 import com.pagewise.app.theme.*
 import com.pagewise.app.ui.AppIcons
+import com.pagewise.core.geometry.PageGeometry
 import com.pagewise.core.model.Annotation
 import com.pagewise.core.model.AnnotationType
 import com.pagewise.core.model.Book
@@ -174,7 +175,8 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                     Annotation(
                         id = newId("hl"), bookId = bookId, pageIndex = page,
                         type = AnnotationType.HIGHLIGHT, selectedText = span.text,
-                        color = HighlightColors.first(), note = null, bounds = listOf(span.bounds),
+                        color = HighlightColors.first(), note = null,
+                        bounds = listOf(PageGeometry.normalize(span.bounds)),
                         createdAt = now, updatedAt = now,
                     )
                 )
@@ -239,23 +241,22 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                                             if (a.pageIndex != page) continue
                                             val tint = parseHighlightColor(a.color).copy(alpha = 0.4f)
                                             for (b in a.bounds) {
+                                                // Stored page space -> this canvas, so zoom and
+                                                // window size cannot move a highlight (PW-027).
+                                                val r = PageGeometry.toScreen(b, size.width, size.height)
                                                 drawRect(
                                                     color = tint,
-                                                    topLeft = androidx.compose.ui.geometry.Offset(size.width * b.left, size.height * b.top),
-                                                    size = androidx.compose.ui.geometry.Size(
-                                                        size.width * (b.right - b.left), size.height * (b.bottom - b.top),
-                                                    ),
+                                                    topLeft = androidx.compose.ui.geometry.Offset(r.left, r.top),
+                                                    size = androidx.compose.ui.geometry.Size(r.width, r.height),
                                                 )
                                             }
                                         }
                                     }
                                     .pointerInput(page) {
                                         detectTapGestures { pos ->
-                                            val nx = pos.x / size.width
-                                            val ny = pos.y / size.height
+                                            val point = PageGeometry.toPage(pos.x, pos.y, size.width, size.height)
                                             val hit = spans[page].orEmpty().firstOrNull {
-                                                nx >= it.bounds.left && nx <= it.bounds.right &&
-                                                    ny >= it.bounds.top - 0.005f && ny <= it.bounds.bottom + 0.005f
+                                                PageGeometry.hitTest(point, listOf(it.bounds))
                                             }
                                             if (hit != null) toggleHighlight(hit, page)
                                         }

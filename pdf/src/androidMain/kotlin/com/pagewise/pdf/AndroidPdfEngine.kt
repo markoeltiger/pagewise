@@ -2,6 +2,7 @@ package com.pagewise.pdf
 
 import android.content.Context
 import com.pagewise.core.model.PageRect
+import com.pagewise.core.geometry.PageGeometry
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
@@ -101,8 +102,11 @@ class AndroidPdfDocument private constructor(
     override suspend fun textSpans(pageIndex: Int): List<PdfTextSpan> = withContext(Dispatchers.IO) {
         withPdfBox { doc ->
             val page = doc.getPage(pageIndex)
-            val pageWidth = page.mediaBox.width
-            val pageHeight = page.mediaBox.height
+            // Text positions are dir-adjusted, so they already sit in the displayed
+            // orientation: normalize against the displayed size, not the MediaBox (PW-027).
+            val box = page.mediaBox
+            val pageWidth = PageGeometry.displayWidth(box.width, box.height, page.rotation)
+            val pageHeight = PageGeometry.displayHeight(box.width, box.height, page.rotation)
             val stripper = object : com.tom_roush.pdfbox.text.PDFTextStripper() {
                 val lines = mutableListOf<PdfTextSpan>()
                 private var current = StringBuilder()
@@ -116,9 +120,11 @@ class AndroidPdfDocument private constructor(
                     if (text.isNotEmpty()) {
                         lines += PdfTextSpan(
                             text,
-                            PageRect(
-                                left = minX / pageWidth, top = minY / pageHeight,
-                                right = maxX / pageWidth, bottom = maxY / pageHeight,
+                            PageGeometry.normalize(
+                                PageRect(
+                                    left = minX / pageWidth, top = minY / pageHeight,
+                                    right = maxX / pageWidth, bottom = maxY / pageHeight,
+                                )
                             ),
                         )
                     }

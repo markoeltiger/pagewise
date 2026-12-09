@@ -1,6 +1,7 @@
 package com.pagewise.pdf
 
 import com.pagewise.core.model.PageRect
+import com.pagewise.core.geometry.PageGeometry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -24,8 +25,13 @@ class PdfBoxDocument(private val file: File) : PdfDocument {
     override val pageCount: Int get() = doc.numberOfPages
 
     override suspend fun pageSize(pageIndex: Int): PdfPageSize = mutex.withLock {
-        val box = doc.getPage(pageIndex).mediaBox
-        PdfPageSize(box.width, box.height)
+        // Rotation-aware: the renderer turns the page, so report the displayed size (PW-027).
+        val page = doc.getPage(pageIndex)
+        val box = page.mediaBox
+        PdfPageSize(
+            PageGeometry.displayWidth(box.width, box.height, page.rotation),
+            PageGeometry.displayHeight(box.width, box.height, page.rotation),
+        )
     }
 
     override suspend fun renderPagePng(pageIndex: Int, scale: Float): ByteArray =
@@ -51,8 +57,11 @@ class PdfBoxDocument(private val file: File) : PdfDocument {
     override suspend fun textSpans(pageIndex: Int): List<PdfTextSpan> = withContext(Dispatchers.IO) {
         mutex.withLock {
             val page = doc.getPage(pageIndex)
-            val pageWidth = page.mediaBox.width
-            val pageHeight = page.mediaBox.height
+            // Text positions are dir-adjusted, so they already sit in the displayed
+            // orientation: normalize against the displayed size, not the MediaBox (PW-027).
+            val box = page.mediaBox
+            val pageWidth = PageGeometry.displayWidth(box.width, box.height, page.rotation)
+            val pageHeight = PageGeometry.displayHeight(box.width, box.height, page.rotation)
             val stripper = object : PDFTextStripper() {
                 val lines = mutableListOf<PdfTextSpan>()
                 private var current = StringBuilder()
@@ -66,9 +75,11 @@ class PdfBoxDocument(private val file: File) : PdfDocument {
                     if (text.isNotEmpty()) {
                         lines += PdfTextSpan(
                             text,
-                            PageRect(
-                                left = minX / pageWidth, top = minY / pageHeight,
-                                right = maxX / pageWidth, bottom = maxY / pageHeight,
+                            PageGeometry.normalize(
+                                PageRect(
+                                    left = minX / pageWidth, top = minY / pageHeight,
+                                    right = maxX / pageWidth, bottom = maxY / pageHeight,
+                                )
                             ),
                         )
                     }
