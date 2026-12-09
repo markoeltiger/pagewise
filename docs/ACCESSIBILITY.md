@@ -19,12 +19,13 @@ meaningful icons need 3:1.
 | OnDark on IvoryDark (dark theme body) | #F2EDE3 on #211D18 | 14.36:1 | #F2EDE3 on #211D18 | 14.36:1 |
 | OnDarkSecondary on IvoryDark (dark secondary) | #ABA394 on #211D18 | 6.7:1 | #ABA394 on #211D18 | 6.7:1 |
 | TerracottaBright on RailDark (page counter) | #E0662F on #17150F | 5.31:1 | #E0662F on #17150F | 5.31:1 |
-| MutedGold on RailDark (bookmark icon) | #B98A2F on #17150F | 5.86:1 | #8A6420 on #17150F | 3.41:1 |
+| TerracottaBright on RailDark (bookmark icon) | #B98A2F on #17150F | 5.86:1 | #E0662F on #17150F | 5.31:1 |
 
 Three tokens were darkened so normal-size text passes: `InkSecondary`,
 `MutedGold` and `Terracotta`. The hue and the warm palette are unchanged; the
-primary button's label now also clears 4.5:1. `MutedGold` on the dark toolbar is
-used for the bookmark icon only, where the 3:1 icon rule applies.
+primary button's label now also clears 4.5:1. `MutedGold` is a light-surface
+colour now, so the reader's bookmark icon on the dark toolbar uses
+`TerracottaBright` (5.3:1) instead of dropping to 3.4:1.
 
 `parseHighlightColor` and the highlight palette are tints painted over the page,
 not text colours, so they are not part of the table.

@@ -504,7 +504,8 @@ private fun ReaderToolbar(
         IconButton(onClick = onToggleBookmark) {
             Icon(
                 AppIcons.Star, contentDescription = "Bookmark page",
-                tint = if (bookmarked) MutedGold else OnDarkSecondary,
+                // TerracottaBright keeps a marked page visible on the dark toolbar (5.3:1).
+                tint = if (bookmarked) TerracottaBright else OnDarkSecondary,
             )
         }
         Box(
