@@ -21,6 +21,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
@@ -406,7 +410,11 @@ private fun HighlightCommentDialog(
                                     color = if (color == hex) Ink else Ink.copy(alpha = 0.25f),
                                     shape = CircleShape,
                                 )
-                                .clickable { color = hex },
+                                .semantics {
+                                    contentDescription = highlightColorName(hex)
+                                    selected = color == hex
+                                }
+                                .clickable(role = Role.RadioButton) { color = hex },
                         )
                     }
                 }
@@ -420,7 +428,7 @@ private fun HighlightCommentDialog(
                     "Remove highlight", color = Terracotta, fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clip(RoundedCornerShape(6.dp))
-                        .clickable { onRemove() }.padding(vertical = 8.dp),
+                        .clickable(role = Role.Button) { onRemove() }.padding(vertical = 8.dp),
                 )
             }
         },
@@ -437,6 +445,14 @@ private fun HighlightCommentDialog(
 
 /** Highlight palette (PW-026): warm tones that sit on the ivory page. */
 private val HighlightColors = listOf("#E8A33D", "#C4552D", "#7A9E7E", "#5B8DB8")
+
+private fun highlightColorName(hex: String): String = when (hex) {
+    "#E8A33D" -> "Amber"
+    "#C4552D" -> "Rust"
+    "#7A9E7E" -> "Sage"
+    "#5B8DB8" -> "Slate"
+    else -> "Highlight colour"
+}
 
 private fun parseHighlightColor(hex: String): Color = runCatching {
     val rgb = hex.removePrefix("#").toInt(16)
@@ -464,16 +480,25 @@ private fun ReaderToolbar(
         Modifier.fillMaxWidth().height(52.dp).background(RailDark).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onClose) {
+        IconButton(
+            onClick = onClose,
+            modifier = Modifier.semantics { contentDescription = "Back to library" },
+        ) {
             Text("←", color = OnDark, fontSize = 18.sp)
         }
         Text("My library / $title", color = OnDarkSecondary, fontSize = 13.sp,
             maxLines = 1, modifier = Modifier.weight(1f))
-        IconButton(onClick = { onZoom(0.8f) }) {
+        IconButton(
+            onClick = { onZoom(0.8f) },
+            modifier = Modifier.semantics { contentDescription = "Zoom out" },
+        ) {
             Text("−", color = OnDarkSecondary, fontSize = 18.sp)
         }
         Text("${(zoom * 100).toInt()}%", color = OnDarkSecondary, fontSize = 11.sp)
-        IconButton(onClick = { onZoom(1.25f) }) {
+        IconButton(
+            onClick = { onZoom(1.25f) },
+            modifier = Modifier.semantics { contentDescription = "Zoom in" },
+        ) {
             Text("+", color = OnDarkSecondary, fontSize = 16.sp)
         }
         IconButton(onClick = onToggleBookmark) {
@@ -507,7 +532,7 @@ private fun ContentsSidebar(outline: List<PdfOutlineItem>, currentPage: Int, onJ
                     (i == outline.lastIndex || outline[i + 1].pageIndex > currentPage)
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                        .clickable { onJump(item.pageIndex) }.padding(6.dp),
+                        .clickable(role = Role.Button) { onJump(item.pageIndex) }.padding(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -541,7 +566,7 @@ private fun PageJumpList(
             Box(
                 Modifier.clip(RoundedCornerShape(10.dp))
                     .background(if (active) TerracottaBright else androidx.compose.ui.graphics.Color.Transparent)
-                    .clickable { onJump(page) }
+                    .clickable(role = Role.Button) { onJump(page) }
                     .padding(horizontal = 14.dp, vertical = 5.dp),
             ) {
                 Text(

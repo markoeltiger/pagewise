@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.pagewise.app.newId
@@ -68,7 +69,7 @@ fun NotebookScreen(onOpenBook: (String) -> Unit) {
                 Box(
                     Modifier.clip(RoundedCornerShape(Corners.pill))
                         .background(if (active) Terracotta else Ink.copy(alpha = 0.08f))
-                        .clickable { selectedBookId = b.id }
+                        .clickable(role = Role.Button) { selectedBookId = b.id }
                         .padding(horizontal = Spacing.md, vertical = Spacing.sm),
                 ) {
                     Text(b.title, color = if (active) OnDark else Ink,
@@ -88,7 +89,7 @@ fun NotebookScreen(onOpenBook: (String) -> Unit) {
                 Box(
                     Modifier.clip(RoundedCornerShape(Corners.pill))
                         .background(if (active) Ink.copy(alpha = 0.85f) else Ink.copy(alpha = 0.08f))
-                        .clickable { showHighlights = i == 1 }
+                        .clickable(role = Role.Button) { showHighlights = i == 1 }
                         .padding(horizontal = Spacing.md, vertical = Spacing.sm),
                 ) {
                     Text(label, color = if (active) Ivory else Ink,
@@ -132,7 +133,7 @@ fun NotebookScreen(onOpenBook: (String) -> Unit) {
             Text(
                 "Export", color = Terracotta, style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.clip(RoundedCornerShape(6.dp))
-                    .clickable {
+                    .clickable(role = Role.Button) {
                         val b = bookList.firstOrNull { it.id == bookId } ?: return@clickable
                         val md = buildNotesMarkdown(b.title, bookNotes, allHighlights.filter { it.bookId == b.id })
                         scope.launch(kotlinx.coroutines.Dispatchers.Default) {
@@ -205,7 +206,7 @@ private fun NoteCard(
                     Text(
                         "Cancel", color = InkSecondary,
                         modifier = Modifier.clip(RoundedCornerShape(8.dp))
-                            .clickable { editing = false }.padding(Spacing.sm),
+                            .clickable(role = Role.Button) { editing = false }.padding(Spacing.sm),
                     )
                 }
             } else {
@@ -217,7 +218,7 @@ private fun NoteCard(
                             "Page ${it + 1}",
                             color = MutedGold, style = MaterialTheme.typography.labelMedium,
                             modifier = Modifier.clip(RoundedCornerShape(6.dp))
-                                .clickable { onOpenPage() }.padding(vertical = 2.dp, horizontal = 4.dp),
+                                .clickable(role = Role.Button) { onOpenPage() }.padding(vertical = 2.dp, horizontal = 4.dp),
                         )
                         Spacer(Modifier.width(Spacing.sm))
                     }
@@ -227,13 +228,13 @@ private fun NoteCard(
                     Text(
                         "Edit", color = Terracotta, style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.clip(RoundedCornerShape(6.dp))
-                            .clickable { editing = true }.padding(6.dp),
+                            .clickable(role = Role.Button) { editing = true }.padding(6.dp),
                     )
                     Spacer(Modifier.width(Spacing.sm))
                     Text(
                         "Delete", color = InkSecondary, style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.clip(RoundedCornerShape(6.dp))
-                            .clickable { onDelete(note.id) }.padding(6.dp),
+                            .clickable(role = Role.Button) { onDelete(note.id) }.padding(6.dp),
                     )
                 }
             }
@@ -259,7 +260,7 @@ private fun HighlightsList(
             AppCard(Modifier.fillMaxWidth()) {
                 Column(
                     Modifier.padding(Spacing.md)
-                        .clickable { onOpenBook(h.bookId) },
+                        .clickable(role = Role.Button) { onOpenBook(h.bookId) },
                 ) {
                     Text(
                         h.selectedText ?: "(${h.type.name.lowercase()})",

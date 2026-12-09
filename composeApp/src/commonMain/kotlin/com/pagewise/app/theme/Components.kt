@@ -2,7 +2,7 @@ package com.pagewise.app.theme
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -28,7 +28,9 @@ fun AppPrimaryButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(40.dp),
+        // 48dp is the smallest comfortable touch target, and heightIn (not height)
+        // lets the label grow with the system font scale instead of clipping.
+        modifier = modifier.heightIn(min = 48.dp),
         shape = RoundedCornerShape(Corners.button),
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primary,

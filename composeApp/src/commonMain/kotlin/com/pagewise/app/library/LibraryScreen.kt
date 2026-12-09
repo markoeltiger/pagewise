@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -176,7 +177,7 @@ private fun FilterChip(label: String, active: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.clip(RoundedCornerShape(Corners.pill))
             .background(if (active) Terracotta else Ink.copy(alpha = 0.08f))
-            .clickable(onClick = onClick)
+            .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = Spacing.md, vertical = Spacing.sm),
     ) {
         Text(label, color = if (active) OnDark else Ink,
@@ -241,7 +242,7 @@ private fun EditBookDialog(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.fillMaxWidth()
-                                .clickable { membership[c.id] = membership[c.id] != true },
+                                .clickable(role = Role.Button) { membership[c.id] = membership[c.id] != true },
                         ) {
                             Checkbox(
                                 checked = membership[c.id] == true,
@@ -256,7 +257,7 @@ private fun EditBookDialog(
                     "Delete book", color = Terracotta,
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.clip(RoundedCornerShape(6.dp))
-                        .clickable { confirmingDelete = true }.padding(vertical = Spacing.sm),
+                        .clickable(role = Role.Button) { confirmingDelete = true }.padding(vertical = Spacing.sm),
                 )
             }
         },
@@ -331,7 +332,7 @@ private fun BookCard(
     onEdit: () -> Unit,
 ) {
     val cover = rememberCover(book, covers)
-    Column(Modifier.clip(RoundedCornerShape(8.dp)).clickable { onOpenBook(book.id) }) {
+    Column(Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { onOpenBook(book.id) }) {
         Box {
             CoverImage(book, cover, Modifier.width(110.dp).height(160.dp))
             IconButton(
@@ -362,7 +363,7 @@ private fun BookRow(
     val cover = rememberCover(book, covers)
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(Corners.card))
-            .clickable { onOpenBook(book.id) }.padding(Spacing.sm),
+            .clickable(role = Role.Button) { onOpenBook(book.id) }.padding(Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CoverImage(book, cover, Modifier.width(44.dp).height(64.dp))

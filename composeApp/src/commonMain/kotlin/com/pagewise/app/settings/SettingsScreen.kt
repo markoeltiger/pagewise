@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import com.pagewise.app.theme.*
 import com.pagewise.sync.SyncEngine
 import com.pagewise.core.export.ExportedCollection
@@ -63,7 +64,7 @@ fun SettingsScreen() {
             Spacer(Modifier.height(Spacing.sm))
             Text(
                 "Export library (JSON)", color = Terracotta, style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.clickable {
+                modifier = Modifier.clickable(role = Role.Button) {
                     scope.launch(kotlinx.coroutines.Dispatchers.Default) {
                         val bookList = books.observeBooks().first()
                         val cols = collections.observeCollections().first().map {
@@ -87,7 +88,7 @@ fun SettingsScreen() {
             var confirmWipe by remember { mutableStateOf(false) }
             Text(
                 "Delete my cloud data", color = Terracotta, style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.clickable { confirmWipe = true }.padding(vertical = Spacing.sm),
+                modifier = Modifier.clickable(role = Role.Button) { confirmWipe = true }.padding(vertical = Spacing.sm),
             )
             if (confirmWipe) {
                 androidx.compose.material3.AlertDialog(
