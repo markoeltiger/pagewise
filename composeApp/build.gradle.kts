@@ -38,6 +38,13 @@ kotlin {
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }
+        val desktopTest by getting {
+            dependencies {
+                implementation(libs.kotlin.test)
+                implementation(libs.kotlinx.coroutines.core)
+                implementation(libs.koin.core)
+            }
+        }
         val desktopMain by getting {
             dependencies {
                 implementation(project(":data"))
