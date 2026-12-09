@@ -73,7 +73,7 @@ class PageGeometryTest {
         assertClose(842f, PageGeometry.displayWidth(595f, 842f, 270))
         assertClose(595f, PageGeometry.displayWidth(595f, 842f, 0))
         assertClose(595f, PageGeometry.displayWidth(595f, 842f, 180))
-        assertClose(595f, PageGeometry.displayWidth(595f, 842f, -90))
+        assertClose(842f, PageGeometry.displayWidth(595f, 842f, -90)) // -90 is a quarter turn like 270
     }
 
     @Test

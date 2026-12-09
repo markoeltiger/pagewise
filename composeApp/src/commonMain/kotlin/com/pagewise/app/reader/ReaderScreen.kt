@@ -254,7 +254,7 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                                     }
                                     .pointerInput(page) {
                                         detectTapGestures { pos ->
-                                            val point = PageGeometry.toPage(pos.x, pos.y, size.width, size.height)
+                                            val point = PageGeometry.toPage(pos.x, pos.y, size.width.toFloat(), size.height.toFloat())
                                             val hit = spans[page].orEmpty().firstOrNull {
                                                 PageGeometry.hitTest(point, listOf(it.bounds))
                                             }

@@ -45,3 +45,11 @@ android {
     compileSdkMinor = 1
     defaultConfig { minSdk = libs.versions.android.minSdk.get().toInt() }
 }
+
+// Failure messages matter in CI logs: without them a red run only says "AssertionError".
+tasks.withType<Test>().configureEach {
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
