@@ -23,7 +23,7 @@ look like is not covered here; that needs dashboard access.
 | 1 | Desktop session file (`~/.pagewise/session.json`) was written with default permissions, so another local user could read the refresh token | Medium | Fixed in `fe58d09`: directory `rwx------`, file created `rw-------` before any token is written |
 | 2 | `collection_books` policy checked the collection's owner but not the book's, so a client could reference another user's book id | Low | Migration `0005_audit_hardening.sql` requires ownership of both sides. Needs applying |
 | 3 | The `books` bucket accepted any MIME type at any size, so a signed-in user could use it as general storage | Low | Migration `0005_audit_hardening.sql` caps it at 200 MB and `application/pdf`. Needs applying |
-| 4 | The web client loads PDF.js from a public CDN, and its session lives in `localStorage` | Medium | Open. A compromised CDN script could read the session. Fix is to vendor PDF.js into the web build |
+| 4 | The web client loaded PDF.js from a public CDN, and its session lives in `localStorage` | Medium | Fixed: PDF.js 3.11.174 is vendored into the web resources and the worker is served from the same origin, so no third-party script runs |
 | 5 | Web session in `localStorage` is readable by any script on the origin | Medium | Accepted for beta; inherent to a browser client without a backend-for-frontend. Depends on 4 being fixed |
 
 ## What is in good shape
@@ -47,8 +47,9 @@ look like is not covered here; that needs dashboard access.
 
 ## Residual risks
 
-1. **CDN dependency on the web client** (finding 4). Until PDF.js is vendored,
-   the web build trusts cdnjs for code that can read the session.
+1. **No Content-Security-Policy yet** on the Pages deployment. GitHub Pages
+   cannot set response headers, so it needs a meta tag. Third-party scripts are
+   gone (finding 4 is fixed), which removes the largest XSS surface.
 2. **`localStorage` session** (finding 5). XSS on the origin means token theft.
    There is no CSP in the Pages deployment.
 3. **JWT lifetime and revocation**: the client refreshes tokens and keeps the
@@ -66,8 +67,7 @@ look like is not covered here; that needs dashboard access.
 ## Needs a person
 
 - Apply `0005_audit_hardening.sql` to the live project.
-- Decide whether to vendor PDF.js (recommended before public beta) and add a
-  Content-Security-Policy header to the Pages deployment.
+- Add a Content-Security-Policy (meta tag, since Pages sets no headers).
 - Turn on leaked-password protection and a sign-up limit in Supabase, and decide
   whether the beta is invitation-only.
 - Add a dependency scan to CI and triage what it reports.

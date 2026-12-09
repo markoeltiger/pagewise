@@ -7,8 +7,8 @@ window.pagewisePdf = (() => {
   async function lib() {
     while (!window.pdfjsLib) await new Promise((r) => setTimeout(r, 50));
     if (!window._pagewisePdfWorkerSet) {
-      window.pdfjsLib.GlobalWorkerOptions.workerSrc =
-        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      // Vendored alongside the app: no third-party script or worker is fetched.
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = "pdf.worker.min.js";
       window._pagewisePdfWorkerSet = true;
     }
     return window.pdfjsLib;

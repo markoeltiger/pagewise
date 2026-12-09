@@ -19,7 +19,9 @@
 </head>
 <body>
     <div id="splash"><div class="logo">P</div><div>Pagewise</div><div class="spin"></div></div>
-    <script async src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- PDF.js 3.11.174 is vendored next to this file (Apache-2.0): the web client
+         loads no third-party script at runtime, so a CDN cannot read the session. -->
+    <script async src="pdf.min.js"></script>
     <script src="pagewise-idb.js"></script>
     <script src="pagewise-pdf.js"></script>
     <script type="module" src="composeApp.js"></script>
