@@ -134,6 +134,11 @@ jobs:
   nightly:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [build, package-mac, package-web]
+    # Two pushes in quick succession both try to force-push the nightly tag, and
+    # one of them fails. Serialise the release instead of racing.
+    concurrency:
+      group: nightly-release
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -165,6 +170,10 @@ jobs:
   pages:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [package-web]
+    # Same for Pages: overlapping deployments of a busy branch can fail.
+    concurrency:
+      group: pages-deploy
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       pages: write
