@@ -16,3 +16,5 @@ directly. We aim to acknowledge reports within 7 days.
 - Document storage buckets are private; access is authenticated.
 - Self-hosting documentation covers secret management, backups and migrations
   (see backend/supabase/README.md).
+
+See [docs/SECURITY-AUDIT.md](docs/SECURITY-AUDIT.md) for the release security audit, its findings and the residual risks.
