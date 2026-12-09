@@ -19,6 +19,12 @@ Status: early development (M0/M1). Not usable yet.
 - [Product Requirements Document](docs/PRD.md)
 - [Technical Design Document](docs/TDD.md)
 - [Roadmap and issue backlog](docs/ROADMAP.md)
+- [Development: build, test, release](docs/DEVELOPMENT.md)
+- [Self-hosting](docs/SELF-HOSTING.md)
+- [Annotation geometry](docs/ANNOTATION-GEOMETRY.md)
+- [Library export format](docs/EXPORT.md)
+- [Data deletion and retention](docs/DATA-DELETION.md)
+- [Web client notes](docs/WEB.md)
 - [Architecture Decision Records](docs/adr/)
 
 ## Project structure
