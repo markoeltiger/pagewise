@@ -77,9 +77,8 @@ object PageGeometry {
     }
 
     /**
-     * Page width as displayed. PDFBox text coordinates are dir-adjusted, i.e.
-     * already turned into the displayed orientation, so spans are divided by the
-     * displayed size, not by the raw MediaBox.
+     * Page width as displayed: the renderers turn the page, so a /Rotate 90 or
+     * 270 page is shown landscape and its text layer has to be turned too.
      */
     fun displayWidth(width: Float, height: Float, rotationDegrees: Int): Float =
         if (isQuarterTurn(rotationDegrees)) height else width

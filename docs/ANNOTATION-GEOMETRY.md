@@ -39,10 +39,13 @@ same rect covers the same fraction of a page at any zoom.
 ## Rotation
 
 PDF pages can carry `/Rotate 0|90|180|270`. The renderers draw the page in its
-displayed orientation, so the text layer is normalized against the displayed
-size, and the desktop page size reports the displayed size too. PDFBox text
-coordinates are dir-adjusted, i.e. already in the displayed orientation; a
-rotated-page test in `PdfBoxEngineTest` holds that invariant.
+displayed orientation, so a page size is reported as displayed (width and
+height swap for quarter turns) and a page's text layer has to follow. PDFBox
+reports text positions in raw page space, so the engines normalize against the
+MediaBox and then call `rotate(rect, page.rotation)` to move the rect into
+displayed space. `PdfBoxEngineTest` pins this down with a `/Rotate 90` page:
+the line lands near the top-right, where the raw top-left corner shows after a
+quarter turn.
 
 ## Validation
 

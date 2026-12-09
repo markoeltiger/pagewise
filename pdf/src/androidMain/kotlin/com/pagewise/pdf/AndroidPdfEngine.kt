@@ -102,11 +102,13 @@ class AndroidPdfDocument private constructor(
     override suspend fun textSpans(pageIndex: Int): List<PdfTextSpan> = withContext(Dispatchers.IO) {
         withPdfBox { doc ->
             val page = doc.getPage(pageIndex)
-            // Text positions are dir-adjusted, so they already sit in the displayed
-            // orientation: normalize against the displayed size, not the MediaBox (PW-027).
+            // Text positions come back in raw page space (verified by the rotated-page
+            // test), so normalize against the MediaBox and then turn the rect into the
+            // displayed orientation (PW-027).
             val box = page.mediaBox
-            val pageWidth = PageGeometry.displayWidth(box.width, box.height, page.rotation)
-            val pageHeight = PageGeometry.displayHeight(box.width, box.height, page.rotation)
+            val pageWidth = box.width
+            val pageHeight = box.height
+            val rotation = page.rotation
             val stripper = object : com.tom_roush.pdfbox.text.PDFTextStripper() {
                 val lines = mutableListOf<PdfTextSpan>()
                 private var current = StringBuilder()
@@ -120,11 +122,14 @@ class AndroidPdfDocument private constructor(
                     if (text.isNotEmpty()) {
                         lines += PdfTextSpan(
                             text,
-                            PageGeometry.normalize(
-                                PageRect(
-                                    left = minX / pageWidth, top = minY / pageHeight,
-                                    right = maxX / pageWidth, bottom = maxY / pageHeight,
-                                )
+                            PageGeometry.rotate(
+                                PageGeometry.normalize(
+                                    PageRect(
+                                        left = minX / pageWidth, top = minY / pageHeight,
+                                        right = maxX / pageWidth, bottom = maxY / pageHeight,
+                                    )
+                                ),
+                                rotation,
                             ),
                         )
                     }
