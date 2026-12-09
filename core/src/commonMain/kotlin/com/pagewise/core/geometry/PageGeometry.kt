@@ -1,6 +1,7 @@
 package com.pagewise.core.geometry
 
 import com.pagewise.core.model.PageRect
+import kotlin.math.abs
 
 /** A rectangle in canvas (screen) pixels. Only ever exists inside a composable. */
 data class ScreenRect(
@@ -69,6 +70,29 @@ object PageGeometry {
             point.x >= r.left - tolerance && point.x <= r.right + tolerance &&
                 point.y >= r.top - tolerance && point.y <= r.bottom + tolerance
         }
+
+    /** True when a drag covered less than a line, so it is a tap and not a selection. */
+    fun isDegenerate(start: PagePoint, end: PagePoint, tolerance: Float = HIT_TOLERANCE): Boolean =
+        abs(end.y - start.y) < tolerance && abs(end.x - start.x) < tolerance
+
+    /**
+     * Indices of the rects a selection drag covered: every line whose vertical
+     * middle sits between the drag's start and end. Line-level, because the text
+     * layer gives one rect per line, not one per glyph.
+     */
+    fun selectBand(rects: List<PageRect>, start: PagePoint, end: PagePoint): List<Int> {
+        if (rects.isEmpty()) return emptyList()
+        if (isDegenerate(start, end)) {
+            return rects.indices.filter { hitTest(start, listOf(rects[it])) }
+        }
+        val low = minOf(start.y, end.y)
+        val high = maxOf(start.y, end.y)
+        return rects.indices.filter { i ->
+            val r = normalize(rects[i])
+            val middle = (r.top + r.bottom) / 2f
+            middle in low..high
+        }
+    }
 
     /** Quarter turns: the page is displayed rotated, so width and height swap. */
     fun isQuarterTurn(rotationDegrees: Int): Boolean {

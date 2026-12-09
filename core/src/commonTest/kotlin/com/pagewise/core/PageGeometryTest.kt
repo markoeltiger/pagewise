@@ -67,6 +67,31 @@ class PageGeometryTest {
     }
 
     @Test
+    fun selectBandPicksEveryLineTheDragCovered() {
+        val lines = listOf(
+            PageRect(0.1f, 0.10f, 0.9f, 0.13f),
+            PageRect(0.1f, 0.15f, 0.9f, 0.18f),
+            PageRect(0.1f, 0.20f, 0.9f, 0.23f),
+        )
+        // Dragged from the middle of the first line to the middle of the third.
+        assertEquals(listOf(0, 1, 2), PageGeometry.selectBand(lines, PagePoint(0.5f, 0.115f), PagePoint(0.5f, 0.215f)))
+        // Upwards works the same.
+        assertEquals(listOf(0, 1, 2), PageGeometry.selectBand(lines, PagePoint(0.5f, 0.215f), PagePoint(0.5f, 0.115f)))
+        // A short drag inside one line picks only that line.
+        assertEquals(listOf(1), PageGeometry.selectBand(lines, PagePoint(0.2f, 0.16f), PagePoint(0.6f, 0.17f)))
+        // A tap (no drag) picks the line under the point, and nothing when there is no line.
+        assertEquals(listOf(2), PageGeometry.selectBand(lines, PagePoint(0.5f, 0.21f), PagePoint(0.5f, 0.21f)))
+        assertEquals(emptyList(), PageGeometry.selectBand(lines, PagePoint(0.5f, 0.9f), PagePoint(0.5f, 0.9f)))
+        assertEquals(emptyList(), PageGeometry.selectBand(emptyList(), PagePoint(0.5f, 0.5f), PagePoint(0.5f, 0.6f)))
+    }
+
+    @Test
+    fun degenerateDragIsATapNotASelection() {
+        assertTrue(PageGeometry.isDegenerate(PagePoint(0.5f, 0.5f), PagePoint(0.501f, 0.5f)))
+        assertFalse(PageGeometry.isDegenerate(PagePoint(0.5f, 0.5f), PagePoint(0.5f, 0.56f)))
+    }
+
+    @Test
     fun quarterTurnSwapsDisplayedSize() {
         assertClose(842f, PageGeometry.displayWidth(595f, 842f, 90))
         assertClose(595f, PageGeometry.displayHeight(595f, 842f, 90))

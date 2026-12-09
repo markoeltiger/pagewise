@@ -29,6 +29,7 @@ desktop, Android and web share one implementation:
 | `toScreen(rect, w, h)` | page to canvas | painting a highlight |
 | `toPage(x, y, w, h)` | canvas to page | turning a tap into a page point |
 | `hitTest(point, rects)` | page | deciding which line was tapped |
+| `selectBand(rects, start, end)` | page | the lines a drag selection covered |
 | `normalize(rect)` | page to page | ordering and clamping what the engine produced |
 | `displayWidth/Height(w, h, rotation)` | points | PDF `/Rotate` handling |
 | `rotate(rect, degrees)` | page to page | raw page space into displayed space |

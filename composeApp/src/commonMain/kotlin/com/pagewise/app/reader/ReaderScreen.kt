@@ -3,6 +3,7 @@ package com.pagewise.app.reader
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.horizontalScroll
@@ -34,6 +35,7 @@ import com.pagewise.app.newId
 import com.pagewise.app.theme.*
 import com.pagewise.app.ui.AppIcons
 import com.pagewise.core.geometry.PageGeometry
+import com.pagewise.core.geometry.PagePoint
 import com.pagewise.core.model.Annotation
 import com.pagewise.core.model.AnnotationType
 import com.pagewise.core.model.Book
@@ -226,6 +228,10 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                     items(d.pageCount) { page ->
                         val image = pages[page]
                         if (image != null) {
+                            // Drag to select (PW-026): a long press starts a band, dragging
+                            // extends it, releasing turns the covered lines into one highlight.
+                            var selectionStart by remember(page) { mutableStateOf<PagePoint?>(null) }
+                            var selectionEnd by remember(page) { mutableStateOf<PagePoint?>(null) }
                             BoxWithConstraints(
                                 Modifier.fillMaxWidth()
                                     .horizontalScroll(androidx.compose.foundation.rememberScrollState()),
@@ -251,6 +257,67 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                                                 )
                                             }
                                         }
+                                        // The band being dragged right now, before it is saved.
+                                        val from = selectionStart
+                                        val to = selectionEnd
+                                        if (from != null && to != null) {
+                                            val lines = spans[page].orEmpty()
+                                            for (i in PageGeometry.selectBand(lines.map { it.bounds }, from, to)) {
+                                                val r = PageGeometry.toScreen(lines[i].bounds, size.width, size.height)
+                                                drawRect(
+                                                    color = Terracotta.copy(alpha = 0.25f),
+                                                    topLeft = androidx.compose.ui.geometry.Offset(r.left, r.top),
+                                                    size = androidx.compose.ui.geometry.Size(r.width, r.height),
+                                                )
+                                            }
+                                        }
+                                    }
+                                    .pointerInput(page) {
+                                        detectDragGesturesAfterLongPress(
+                                            onDragStart = { pos ->
+                                                val start = PageGeometry.toPage(
+                                                    pos.x, pos.y, size.width.toFloat(), size.height.toFloat(),
+                                                )
+                                                selectionStart = start
+                                                selectionEnd = start
+                                            },
+                                            onDrag = { change, _ ->
+                                                change.consume()
+                                                selectionEnd = PageGeometry.toPage(
+                                                    change.position.x, change.position.y,
+                                                    size.width.toFloat(), size.height.toFloat(),
+                                                )
+                                            },
+                                            onDragEnd = {
+                                                val from = selectionStart
+                                                val to = selectionEnd
+                                                selectionStart = null
+                                                selectionEnd = null
+                                                if (from != null && to != null) {
+                                                    val lines = spans[page].orEmpty()
+                                                    val picked = PageGeometry.selectBand(lines.map { it.bounds }, from, to)
+                                                    if (picked.isNotEmpty()) {
+                                                        val now = Clock.System.now()
+                                                        scope.launch {
+                                                            annotationsRepo.create(
+                                                                Annotation(
+                                                                    id = newId("hl"), bookId = bookId, pageIndex = page,
+                                                                    type = AnnotationType.HIGHLIGHT,
+                                                                    selectedText = picked.map { lines[it].text }.joinToString(" "),
+                                                                    color = HighlightColors.first(), note = null,
+                                                                    bounds = picked.map { PageGeometry.normalize(lines[it].bounds) },
+                                                                    createdAt = now, updatedAt = now,
+                                                                )
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            onDragCancel = {
+                                                selectionStart = null
+                                                selectionEnd = null
+                                            },
+                                        )
                                     }
                                     .pointerInput(page) {
                                         detectTapGestures { pos ->
