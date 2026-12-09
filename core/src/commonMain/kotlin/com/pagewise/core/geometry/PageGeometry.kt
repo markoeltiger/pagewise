@@ -80,13 +80,20 @@ object PageGeometry {
      * middle sits between the drag's start and end. Line-level, because the text
      * layer gives one rect per line, not one per glyph.
      */
-    fun selectBand(rects: List<PageRect>, start: PagePoint, end: PagePoint): List<Int> {
+    fun selectBand(
+        rects: List<PageRect>,
+        start: PagePoint,
+        end: PagePoint,
+        tolerance: Float = HIT_TOLERANCE,
+    ): List<Int> {
         if (rects.isEmpty()) return emptyList()
-        if (isDegenerate(start, end)) {
-            return rects.indices.filter { hitTest(start, listOf(rects[it])) }
+        if (isDegenerate(start, end, tolerance)) {
+            return rects.indices.filter { hitTest(start, listOf(rects[it]), tolerance) }
         }
-        val low = minOf(start.y, end.y)
-        val high = maxOf(start.y, end.y)
+        // A drag that starts on the very edge of a line should still take that
+        // line, so the band gets the same slack as a tap.
+        val low = minOf(start.y, end.y) - tolerance
+        val high = maxOf(start.y, end.y) + tolerance
         return rects.indices.filter { i ->
             val r = normalize(rects[i])
             val middle = (r.top + r.bottom) / 2f
