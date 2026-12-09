@@ -55,9 +55,10 @@ look like is not covered here; that needs dashboard access.
 3. **JWT lifetime and revocation**: the client refreshes tokens and keeps the
    session until sign-out. Signing out deletes the local session; it does not
    revoke the refresh token server-side, because that needs an admin call.
-4. **Dependency vulnerabilities**: no automated CVE scan runs in CI. Versions
-   are pinned in `gradle/libs.versions.toml`; a Dependabot or OSV scan is the
-   obvious next step.
+4. **Dependency vulnerabilities**: `.github/dependabot.yml` now asks GitHub for
+   weekly Gradle and Actions updates plus its security alerts, but nothing fails
+   a build on a known-vulnerable version. Versions stay pinned in
+   `gradle/libs.versions.toml`; an OSV scan in CI is the next step.
 5. **No certificate pinning** on mobile, and the desktop app does not verify
    binary integrity beyond Gatekeeper's ad-hoc signature.
 6. **Project settings** are outside this repository: leaked-password protection,
@@ -70,4 +71,5 @@ look like is not covered here; that needs dashboard access.
 - Add a Content-Security-Policy (meta tag, since Pages sets no headers).
 - Turn on leaked-password protection and a sign-up limit in Supabase, and decide
   whether the beta is invitation-only.
-- Add a dependency scan to CI and triage what it reports.
+- Triage the first Dependabot pull requests and decide whether an OSV scan
+  should fail the build.
