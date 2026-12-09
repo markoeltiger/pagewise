@@ -52,6 +52,11 @@ app shell. `library loaded` measures to the first real library list, which is
 the moment the user can act. Both include Koin graph construction, the sync
 session restore and the first database read, because those happen on the way.
 
+First numbers, from the desktop app in the CI screenshot job (Xvfb, software
+rendering, so an upper bound rather than a device figure): shell composed at
+1444ms, library loaded at 1752ms. The seeded launch that imports a PDF before
+composing reports 3386ms to the shell, because the import runs first.
+
 ## Reader memory
 
 The reader keeps at most five rendered pages alive (the visible page plus two
@@ -75,6 +80,7 @@ throughput.
   Android device.
 - Sync load against a real project: several thousand rows, a slow network, and
   the behaviour when the app is backgrounded mid-flush.
-- Startup numbers on real hardware. The CI screenshot job boots the web build in
-  headless Chrome, which is a smoke check, not a timing measurement.
+- Startup numbers on real hardware. The CI screenshot job boots the packaged
+  desktop app under Xvfb and screenshots it; that is a rendering smoke check on a
+  software renderer, not a device measurement.
 - Release-size numbers from a signed build with R8 enabled.

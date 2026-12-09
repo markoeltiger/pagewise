@@ -25,6 +25,7 @@ Status: early development (M0/M1). Not usable yet.
 - [Accessibility](docs/ACCESSIBILITY.md)
 - [Performance and stability](docs/PERFORMANCE.md)
 - [Release security audit](docs/SECURITY-AUDIT.md)
+- [Cross-platform regression suite](docs/REGRESSION.md)
 - [Library export format](docs/EXPORT.md)
 - [Data deletion and retention](docs/DATA-DELETION.md)
 - [Web client notes](docs/WEB.md)
