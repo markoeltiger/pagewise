@@ -3,6 +3,7 @@ package com.pagewise.app.di
 import com.pagewise.core.usecase.GetLibrary
 import com.pagewise.core.usecase.ImportBook
 import com.pagewise.core.usecase.UpdateReadingProgress
+import com.pagewise.sync.BookFileCleanup
 import com.pagewise.sync.DeviceIdProvider
 import com.pagewise.sync.ChangeDownloader
 import com.pagewise.sync.OutboxUploader
@@ -38,17 +39,12 @@ val appModule = module {
             get(),
             accessToken = { get<AuthApi>().requireAccessToken() },
             ownerId = { get<AuthApi>().currentSession?.user?.id },
-            afterTombstone = { type, id ->
-                // Deleting a book also removes its cloud file (PW-042).
-                val owner = get<AuthApi>().currentSession?.user?.id
-                if (type == "book" && owner != null) {
-                    val storage = get<StorageApi>()
-                    storage.delete(storage.pathFor(owner, id))
-                }
-            },
+            // Deleting a book also removes its cloud file (PW-042).
+            afterTombstone = { type, id -> get<BookFileCleanup>().afterTombstone(type, id) },
         )
     }
     single { StorageApi(get(), accessToken = { get<AuthApi>().requireAccessToken() }) }
+    single { BookFileCleanup(get(), ownerId = { get<AuthApi>().currentSession?.user?.id }) }
     single { com.pagewise.sync.CloudDataService(get(), accessToken = { get<AuthApi>().requireAccessToken() }, storage = get()) }
     single {
         BookUploadService(get(), get(), get(), CoroutineScope(SupervisorJob() + Dispatchers.Default))
