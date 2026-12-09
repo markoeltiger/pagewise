@@ -3,19 +3,25 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Content-Security-Policy (PW-048): the page loads only its own files plus the
+         user's Supabase project, and runs no inline script. A self-hosted build that
+         points PW_SUPABASE_URL at another domain must add that origin to
+         connect-src and img-src (see docs/SELF-HOSTING.md). -->
+    <meta http-equiv="Content-Security-Policy" content="
+        default-src 'self';
+        script-src 'self' 'wasm-unsafe-eval';
+        style-src 'self' 'unsafe-inline';
+        img-src 'self' data: blob: https://*.supabase.co;
+        font-src 'self' data:;
+        connect-src 'self' https://*.supabase.co wss://*.supabase.co;
+        worker-src 'self' blob:;
+        child-src 'self' blob:;
+        media-src 'self' blob: data:;
+        object-src 'none';
+        base-uri 'self';
+        form-action 'none'">
     <title>Pagewise</title>
-    <style>
-        html,body{margin:0;height:100%;overflow:hidden;background:#FAF5EE}
-        #splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;
-            justify-content:center;gap:20px;background:#FAF5EE;z-index:10;
-            font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#2A2420;
-            transition:opacity .25s}
-        #splash .logo{width:64px;height:64px;border-radius:18px;background:#C4552D;color:#fff;
-            display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:700}
-        #splash .spin{width:28px;height:28px;border:3px solid #E6DCCF;border-top-color:#C4552D;
-            border-radius:50%;animation:s .8s linear infinite}
-        @keyframes s{to{transform:rotate(360deg)}}
-    </style>
+    <link rel="stylesheet" href="splash.css">
 </head>
 <body>
     <div id="splash"><div class="logo">P</div><div>Pagewise</div><div class="spin"></div></div>
@@ -25,16 +31,6 @@
     <script src="pagewise-idb.js"></script>
     <script src="pagewise-pdf.js"></script>
     <script type="module" src="composeApp.js"></script>
-    <script>
-        // Hide the splash once the app has drawn its canvas (or after 30s as a fallback).
-        (function () {
-            var s = document.getElementById("splash");
-            function hide() { s.style.opacity = "0"; setTimeout(function () { s.remove(); }, 300); }
-            var t = setInterval(function () {
-                if (document.querySelector("canvas")) { clearInterval(t); setTimeout(hide, 400); }
-            }, 100);
-            setTimeout(function () { clearInterval(t); if (s.parentNode) hide(); }, 30000);
-        })();
-    </script>
+    <script src="splash.js"></script>
 </body>
 </html>

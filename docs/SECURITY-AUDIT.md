@@ -47,11 +47,17 @@ look like is not covered here; that needs dashboard access.
 
 ## Residual risks
 
-1. **No Content-Security-Policy yet** on the Pages deployment. GitHub Pages
-   cannot set response headers, so it needs a meta tag. Third-party scripts are
-   gone (finding 4 is fixed), which removes the largest XSS surface.
+1. **Content-Security-Policy is a meta tag, not a header.** GitHub Pages cannot
+   set response headers, so `index.html` carries the policy in a meta tag: no
+   third-party script, no inline script, `'wasm-unsafe-eval'` for the Kotlin/Wasm
+   app, `'unsafe-inline'` for styles only (Compose writes inline style
+   attributes), and network access limited to the app's own origin plus
+   `*.supabase.co`. `scripts/check-web-build.py` fails the web job if the
+   packaged page loses the policy or gains an inline script. A meta-tag policy
+   cannot cover `frame-ancestors`, and a self-hosted build on a custom Supabase
+   domain has to extend `connect-src`/`img-src` (see `docs/SELF-HOSTING.md`).
 2. **`localStorage` session** (finding 5). XSS on the origin means token theft.
-   There is no CSP in the Pages deployment.
+   The CSP narrows that surface but does not remove it.
 3. **JWT lifetime and revocation**: the client refreshes tokens and keeps the
    session until sign-out. Signing out deletes the local session; it does not
    revoke the refresh token server-side, because that needs an admin call.
@@ -68,7 +74,8 @@ look like is not covered here; that needs dashboard access.
 ## Needs a person
 
 - Apply `0005_audit_hardening.sql` to the live project.
-- Add a Content-Security-Policy (meta tag, since Pages sets no headers).
+- Turn on HSTS/security headers at the host if the beta moves off GitHub Pages
+  (a static host with headers beats a meta tag).
 - Turn on leaked-password protection and a sign-up limit in Supabase, and decide
   whether the beta is invitation-only.
 - Triage the first Dependabot pull requests and decide whether an OSV scan

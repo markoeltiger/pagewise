@@ -112,3 +112,12 @@ deleting that book in the app cleans up the row and the (absent) file.
 - If the instance is only for you, disable public sign-ups in the auth settings.
 - Put the web build behind HTTPS; the browser needs a secure context for the
   storage APIs it uses.
+
+## If you host the web client on your own Supabase domain
+
+The packaged `index.html` carries a Content-Security-Policy that lets the page talk
+only to its own origin and to `*.supabase.co`. A self-hosted Supabase on a custom
+domain needs that domain added to `connect-src` and `img-src` in
+`composeApp/src/wasmJsMain/resources/index.html`, or sign-in and cover images will
+be blocked. `scripts/check-web-build.py` only enforces that the policy exists and
+that no inline script came back; it does not know your domain.
