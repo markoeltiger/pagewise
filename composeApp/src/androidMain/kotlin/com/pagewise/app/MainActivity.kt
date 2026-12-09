@@ -8,6 +8,7 @@ import com.pagewise.app.di.initPagewiseAndroid
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        StartupTiming.begin()
         super.onCreate(savedInstanceState)
         initPagewiseAndroid(this)
         enableEdgeToEdge()

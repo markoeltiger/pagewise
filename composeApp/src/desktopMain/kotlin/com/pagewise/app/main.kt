@@ -18,6 +18,7 @@ import kotlinx.coroutines.runBlocking
  * opens the reader on it, so automated screenshots can verify the reader end to end.
  */
 fun main() {
+    StartupTiming.begin()
     var openBookId: String? = null
     (System.getProperty("pagewise.seedPdf") ?: System.getenv("PAGEWISE_SEED_PDF"))?.let { path ->
         runBlocking {

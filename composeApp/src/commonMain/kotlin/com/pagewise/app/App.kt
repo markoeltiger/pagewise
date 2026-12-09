@@ -36,6 +36,7 @@ fun App(initialBookId: String? = null) {
     KoinApplication(application = { modules(appModule, platformModule) }) {
         PagewiseTheme {
             // Restore a persisted sync session once per launch (PW-033).
+            LaunchedEffect(Unit) { StartupTiming.report("shell composed") }
             val auth = koinInject<AuthApi>()
             val syncEngine = koinInject<SyncEngine>()
             val koin = org.koin.compose.getKoin()

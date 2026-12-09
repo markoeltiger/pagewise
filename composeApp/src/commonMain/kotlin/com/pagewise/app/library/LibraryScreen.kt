@@ -22,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.pagewise.app.decodeImageBitmap
+import com.pagewise.app.StartupTiming
 import com.pagewise.app.theme.*
 import com.pagewise.app.ui.AppIcons
 import com.pagewise.core.model.Book
@@ -50,6 +51,9 @@ fun LibraryScreen(onOpenBook: (String) -> Unit) {
     val collectionRepo = koinInject<CollectionRepository>()
     val scope = rememberCoroutineScope()
     val loadedBooks by getLibrary().collectAsState(initial = null)
+    LaunchedEffect(loadedBooks) {
+        if (loadedBooks != null) StartupTiming.report("library loaded")
+    }
     val collections by collectionRepo.observeCollections().collectAsState(initial = emptyList())
     var activeCollection by remember { mutableStateOf<String?>(null) }
     var editingBook by remember { mutableStateOf<Book?>(null) }
