@@ -2,6 +2,7 @@ package com.pagewise.app
 
 import android.app.Instrumentation
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Rect
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -123,7 +124,7 @@ class AndroidReaderFlowTest {
             )
             val pageBounds = page!!.visibleBounds
             SystemClock.sleep(1_200)
-            val blank = device.takeScreenshot()
+            val blank = screenshotBitmap()
             val pressX = pageBounds.centerX()
             val fromY = pageBounds.top + (pageBounds.height() * 0.2f).toInt()
             val toY = pageBounds.top + (pageBounds.height() * 0.65f).toInt()
@@ -137,7 +138,7 @@ class AndroidReaderFlowTest {
                 if (band == null) {
                     longPressDrag(pressX, fromY, pressX, toY)
                     SystemClock.sleep(1_200)
-                    band = changedArea(blank, device.takeScreenshot(), pageBounds)
+                    band = changedArea(blank, screenshotBitmap(), pageBounds)
                     if (band == null) println("Pagewise: selection attempt ${attempt + 1} drew nothing")
                 }
             }
@@ -162,7 +163,7 @@ class AndroidReaderFlowTest {
             longPressDrag(handleX, handleY, handleX, handleY + made.height() / 2)
             SystemClock.sleep(1_200)
             screenshot("selection-after-handle-drag")
-            val shrunk = changedArea(blank, device.takeScreenshot(), pageBounds)
+            val shrunk = changedArea(blank, screenshotBitmap(), pageBounds)
             assertNotNull("dragging the handle lost the selection entirely", shrunk)
             assertTrue(
                 "dragging the top handle down did not shrink the selection " +
@@ -238,6 +239,15 @@ class AndroidReaderFlowTest {
             card,
         )
         card.click()
+    }
+
+    /** The screen as a bitmap, for judging what is actually drawn on the page. */
+    private fun screenshotBitmap(): Bitmap {
+        val file = File(instrumentation.targetContext.cacheDir, "screen.png")
+        check(device.takeScreenshot(file)) { "the emulator would not take a screenshot" }
+        return requireNotNull(BitmapFactory.decodeFile(file.absolutePath)) {
+            "the screenshot could not be decoded"
+        }
     }
 
     /**
