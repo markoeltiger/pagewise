@@ -41,6 +41,8 @@ device, a browser or a person; **none** = nothing checks it.
 | Sync down: remote change reaches the device | auto (ChangeDownloader, CrossDeviceSyncTest) | auto | manual |
 | A book whose file is still arriving opens by itself (says downloading, not missing) | auto (BookFileFetcherTest) | auto (same code) | manual |
 | A failed book-file download offers Try again instead of a stuck spinner | auto (BookFileFetcherTest) | auto (same code) | manual |
+| Hide the sidebar, reload, it stays hidden, and the edge handle brings it back | manual | manual | manual |
+| Full-screen reading: toolbar hides with the sidebar, a page tap brings it back | n/a | manual | manual |
 | Conflict: two edits at the same revision | auto | auto | manual |
 | Delete a book propagates as a tombstone | auto (unit) | auto (unit) | manual |
 | Delete a book also removes the cloud file | auto (BookFileCleanupTest + CloudDataServiceTest) | auto | auto (same shared code) |

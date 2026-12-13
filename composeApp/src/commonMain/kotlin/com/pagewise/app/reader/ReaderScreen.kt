@@ -68,7 +68,12 @@ import org.koin.compose.koinInject
  * per-device progress save/restore (ADR-0006).
  */
 @Composable
-fun ReaderScreen(bookId: String, onClose: () -> Unit) {
+fun ReaderScreen(
+    bookId: String,
+    chromeHidden: Boolean = false,
+    onShowChrome: () -> Unit = {},
+    onClose: () -> Unit,
+) {
     val books = koinInject<BookRepository>()
     val progress = koinInject<ReadingProgressRepository>()
     val annotationsRepo = koinInject<AnnotationRepository>()
@@ -219,7 +224,8 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
 
     Column(
         Modifier.fillMaxSize().background(Ivory)) {
-        ReaderToolbar(
+        if (!chromeHidden) {
+            ReaderToolbar(
             title = book!!.title,
             page = currentPage.value,
             total = d.pageCount,
@@ -243,7 +249,8 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                 }
             },
             onClose = onClose,
-        )
+            )
+        }
         Row(Modifier.fillMaxSize()) {
             if (outline.isNotEmpty()) {
                 ContentsSidebar(outline, currentPage.value) { page ->
@@ -356,7 +363,13 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                                             val hit = spans[page].orEmpty().firstOrNull {
                                                 PageGeometry.hitTest(point, listOf(it.bounds))
                                             }
-                                            if (hit != null) toggleHighlight(hit, page)
+                                            if (hit != null) {
+                                                toggleHighlight(hit, page)
+                                            } else if (chromeHidden) {
+                                                // Reading full screen: a tap on the page brings
+                                                // the controls back (PW-059).
+                                                onShowChrome()
+                                            }
                                         }
                                     },
                             ) {

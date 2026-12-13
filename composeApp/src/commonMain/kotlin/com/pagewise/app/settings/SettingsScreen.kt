@@ -6,6 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.pagewise.app.ChromePrefs
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -43,6 +44,34 @@ fun SettingsScreen() {
 
         Section("Appearance") {
             Row2("Theme", "Follows the system; dark theme foundations are in place.")
+        }
+        // One flag for the whole app: hiding the sidebar also hides the reader
+        // toolbar, so full-screen reading is the same switch (PW-059).
+        val chromeHidden by ChromePrefs.hidden.collectAsState()
+        Section("Reading") {
+            Row(
+                Modifier.fillMaxWidth()
+                    .clickable(role = Role.Button) { ChromePrefs.toggle() }
+                    .padding(vertical = Spacing.xs),
+            ) {
+                Text(
+                    "Full-screen reading",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Ink,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    if (chromeHidden) "On. Sidebar and toolbar are hidden." else "Off. Sidebar and toolbar are shown.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (chromeHidden) Terracotta else InkSecondary,
+                    modifier = Modifier.weight(1.4f),
+                )
+            }
+            Text(
+                "Either way, the slim handle on the left edge brings the sidebar back, and inside a book a tap on the page brings the toolbar back.",
+                style = MaterialTheme.typography.bodySmall,
+                color = InkSecondary,
+            )
         }
         Section("Sync") {
             val authController = koinInject<AuthController>()

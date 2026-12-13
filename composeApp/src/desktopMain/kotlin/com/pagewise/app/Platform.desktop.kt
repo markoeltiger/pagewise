@@ -18,6 +18,15 @@ actual fun deviceId(): String {
 actual fun decodeImageBitmap(bytes: ByteArray): ImageBitmap =
     Image.makeFromEncoded(bytes).toComposeImageBitmap()
 
+private fun uiPrefs() = java.util.prefs.Preferences.userRoot().node("pagewise")
+
+actual fun uiFlag(key: String): Boolean =
+    runCatching { uiPrefs().getBoolean(key, false) }.getOrDefault(false)
+
+actual fun setUiFlag(key: String, value: Boolean) {
+    runCatching { uiPrefs().putBoolean(key, value) }
+}
+
 @androidx.compose.runtime.Composable
 actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {
     // Desktop navigates back via the reader toolbar button; no system back gesture.

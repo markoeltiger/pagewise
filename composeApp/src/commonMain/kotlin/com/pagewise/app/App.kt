@@ -1,6 +1,7 @@
 package com.pagewise.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -11,7 +12,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.pagewise.app.di.appModule
 import com.pagewise.app.di.platformModule
 import com.pagewise.app.library.LibraryScreen
@@ -61,20 +66,30 @@ fun App(initialBookId: String? = null) {
                 mutableStateOf(if (initialBookId != null) Destination.Reader else Destination.Library)
             }
             var openBookId by remember { mutableStateOf(initialBookId) }
+            // One chrome flag for the whole shell: the sidebar is navigation, and
+            // inside the reader it is part of the same chrome (PW-059).
+            val chromeHidden by ChromePrefs.hidden.collectAsState()
             // Android system back: reader -> library, other tabs -> library.
             PlatformBackHandler(enabled = current != Destination.Library) {
                 current = Destination.Library
                 openBookId = null
             }
             Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                Rail(current, onNavigate = { current = it })
+                if (!chromeHidden) {
+                    Rail(current, onNavigate = { current = it }, onHide = { ChromePrefs.set(true) })
+                }
                 Box(Modifier.fillMaxSize().background(Ivory)) {
                     when {
                         current == Destination.Reader && openBookId != null ->
-                            ReaderScreen(openBookId!!, onClose = {
-                                current = Destination.Library
-                                openBookId = null
-                            })
+                            ReaderScreen(
+                                bookId = openBookId!!,
+                                chromeHidden = chromeHidden,
+                                onShowChrome = { ChromePrefs.set(false) },
+                                onClose = {
+                                    current = Destination.Library
+                                    openBookId = null
+                                },
+                            )
                         current == Destination.Library ->
                             LibraryScreen(onOpenBook = { id ->
                                 openBookId = id
@@ -87,6 +102,11 @@ fun App(initialBookId: String? = null) {
                             })
                         current == Destination.Settings -> SettingsScreen()
                         else -> Placeholder("Open a book to start reading.")
+                    }
+                    // With the sidebar hidden there is still one obvious way back:
+                    // a slim handle on the left edge, always on screen.
+                    if (chromeHidden) {
+                        ShowChromeHandle(onClick = { ChromePrefs.set(false) })
                     }
                 }
             }
@@ -102,7 +122,7 @@ private fun Placeholder(text: String) {
 }
 
 @Composable
-private fun Rail(current: Destination, onNavigate: (Destination) -> Unit) {
+private fun Rail(current: Destination, onNavigate: (Destination) -> Unit, onHide: () -> Unit) {
     Column(
         Modifier.fillMaxHeight().width(64.dp).background(RailDark).padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -125,5 +145,29 @@ private fun Rail(current: Destination, onNavigate: (Destination) -> Unit) {
             }
             Spacer(Modifier.height(10.dp))
         }
+        Spacer(Modifier.weight(1f))
+        // Hide the sidebar: the same flag the reader uses to drop its toolbar, so
+        // one control covers "get the app out of the way" everywhere (PW-059).
+        IconButton(onClick = onHide) {
+            Text("‹", color = OnDarkSecondary, fontSize = 20.sp,
+                modifier = Modifier.semantics { contentDescription = "Hide sidebar" })
+        }
+    }
+}
+
+/** The one obvious way back once the sidebar is hidden. */
+@Composable
+private fun ShowChromeHandle(onClick: () -> Unit) {
+    Box(Modifier.fillMaxHeight().width(14.dp), contentAlignment = Alignment.CenterStart) {
+        Box(
+            Modifier
+                .width(12.dp)
+                .height(72.dp)
+                .clip(RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp))
+                .background(RailDark.copy(alpha = 0.55f))
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = "Show sidebar" },
+            contentAlignment = Alignment.Center,
+        ) { Text("›", color = OnDark, fontSize = 12.sp) }
     }
 }

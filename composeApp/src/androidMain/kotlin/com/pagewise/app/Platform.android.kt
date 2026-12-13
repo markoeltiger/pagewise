@@ -19,6 +19,13 @@ actual fun deviceId(): String {
 actual fun decodeImageBitmap(bytes: ByteArray): ImageBitmap =
     BitmapFactory.decodeByteArray(bytes, 0, bytes.size).asImageBitmap()
 
+actual fun uiFlag(key: String): Boolean =
+    AndroidContextHolder.context.getSharedPreferences("pagewise", 0).getBoolean(key, false)
+
+actual fun setUiFlag(key: String, value: Boolean) {
+    AndroidContextHolder.context.getSharedPreferences("pagewise", 0).edit { putBoolean(key, value) }
+}
+
 @androidx.compose.runtime.Composable
 actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {
     androidx.activity.compose.BackHandler(enabled = enabled, onBack = onBack)

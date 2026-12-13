@@ -11,3 +11,9 @@ expect fun decodeImageBitmap(bytes: ByteArray): ImageBitmap
 /** System-back handling: real on Android, no-op elsewhere (desktop uses the toolbar back). */
 @androidx.compose.runtime.Composable
 expect fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit)
+
+/** Read a persisted UI flag (false when never set). */
+expect fun uiFlag(key: String): Boolean
+
+/** Persist a UI flag so the app comes back the way the reader left it. */
+expect fun setUiFlag(key: String, value: Boolean)
