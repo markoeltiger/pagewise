@@ -375,15 +375,19 @@ private fun BookCard(
     }
 }
 
-/** "Page 12 of 240 · 5%", or the page count when the book has not been opened. */
+/** "Page 12 of 240", or just the page when the page count is unknown. */
 @Composable
 private fun ReadingProgressLine(book: Book, progress: ReadingProgress?) {
-    val total = book.totalPages?.takeIf { it > 0 }
-    if (progress != null && total != null) {
-        val page = (progress.pageIndex + 1).coerceIn(1, total)
-        val percent = ((page.toFloat() / total) * 100).toInt()
+    if (progress != null) {
+        val total = book.totalPages?.takeIf { it > 0 }
+        val page = if (total != null) (progress.pageIndex + 1).coerceIn(1, total) else progress.pageIndex + 1
+        val label = if (total != null) {
+            "Page " + page + " of " + total + ", " + ((page.toFloat() / total) * 100).toInt() + "%"
+        } else {
+            "Reading, page " + page
+        }
         Text(
-            "Page $page of $total \u00b7 $percent%",
+            label,
             style = MaterialTheme.typography.labelMedium,
             color = Terracotta,
             maxLines = 1,

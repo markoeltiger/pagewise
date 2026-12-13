@@ -129,6 +129,11 @@ fun ReaderScreen(
             doc = opened
             outline = runCatching { opened.outline() }.getOrDefault(emptyList())
             val saved = progress.getLatestProgress(bookId)
+            // A book imported without a page count learns it the first time it is opened,
+            // so the library can show progress as "page N of M" (PW-061).
+            if (b.totalPages != opened.pageCount) {
+                runCatching { books.updateBook(b.copy(totalPages = opened.pageCount)) }
+            }
             // Mark restored BEFORE scrolling: scrollToItem suspends until the list is
             // composed, and the list only renders once restored is true.
             restored = true
