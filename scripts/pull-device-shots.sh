@@ -1,24 +1,26 @@
 #!/usr/bin/env bash
-# Copies the screenshots the instrumented tests leave in the app's files dir off the
-# emulator, so a failing flow can be looked at rather than guessed about (PW-063).
+# Copies the screenshots the instrumented tests leave on the device, so a failing flow
+# can be looked at rather than guessed about (PW-063).
 set -uo pipefail
 
 package="com.pagewise.app"
 out="device-shots"
 mkdir -p "$out"
 
-files=$(adb shell "run-as $package ls files/shots" 2>/dev/null | tr -d '\r' | grep -E '\.png$' || true)
-if [ -z "$files" ]; then
-  echo "no device screenshots to collect"
-  exit 0
+external="/sdcard/Android/data/$package/files/shots"
+if adb shell "ls $external" >/dev/null 2>&1; then
+  echo "pulling $external"
+  adb pull "$external/." "$out/" 2>&1 | tail -2 || true
+else
+  echo "no external shots directory at $external"
 fi
 
-for name in $files; do
-  if adb exec-out "run-as $package cat files/shots/$name" > "$out/$name" 2>/dev/null; then
-    echo "collected $out/$name"
-  else
-    echo "could not collect $name"
-    rm -f "$out/$name"
-  fi
-done
+if ! ls "$out"/*.png >/dev/null 2>&1; then
+  echo "falling back to the internal directory"
+  adb shell "run-as $package ls files" 2>&1 | head -5 || true
+  for name in $(adb shell "run-as $package ls files" 2>/dev/null | tr -d '\r' | grep -E '\.png$' || true); do
+    adb exec-out "run-as $package cat files/$name" > "$out/$name" 2>/dev/null || rm -f "$out/$name"
+  done
+fi
+
 ls -l "$out" || true

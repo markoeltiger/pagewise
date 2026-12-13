@@ -86,8 +86,8 @@ class AndroidReaderFlowTest {
             // And the counter has to say so too, on a phone-width toolbar.
             assertNotNull(
                 "the reader is on page 3 but its page counter does not say 3 / 3 " +
-                    "(display ${device.displayWidth}x${device.displayHeight}px). " +
-                    "On screen: ${onScreen()}",
+                    "(display ${device.displayWidth}x${device.displayHeight}px, " +
+                    "stored progress ${storedProgress()}). On screen: ${onScreen()}",
                 device.findObject(By.textContains("3 / 3")),
             )
         }
@@ -99,8 +99,8 @@ class AndroidReaderFlowTest {
         ActivityScenario.launch(MainActivity::class.java).use {
             openSeededBook()
             assertNotNull(
-                "the reader never drew its toolbar",
-                device.wait(Until.findObject(By.desc("Zoom in")), READER_TIMEOUT_MS),
+                "the reader never drew its toolbar. On screen: ${onScreen()}",
+                device.wait(Until.findObject(By.desc("Back to library")), READER_TIMEOUT_MS),
             )
 
             // Long press on the page, then drag down over the text block.
@@ -148,8 +148,19 @@ class AndroidReaderFlowTest {
      * to judge from the screen than from a stack trace, and a passing one is the evidence.
      */
     private fun screenshot(name: String) {
-        val dir = File(instrumentation.targetContext.filesDir, "shots").apply { mkdirs() }
-        runCatching { device.takeScreenshot(File(dir, "$name.png")) }
+        val base = instrumentation.targetContext.getExternalFilesDir(null)
+            ?: instrumentation.targetContext.filesDir
+        val dir = File(base, "shots").apply { mkdirs() }
+        val taken = runCatching { device.takeScreenshot(File(dir, "$name.png")) }.getOrDefault(false)
+        if (!taken) println("Pagewise: could not take the $name screenshot")
+    }
+
+    /** The progress rows this device holds for the seeded book, for messages that would guess. */
+    private fun storedProgress(): String = runBlocking {
+        val dao = createDatabase().readingProgressDao()
+        val latest = dao.getLatest(SEEDED_ID)
+        val seeded = dao.get(SEEDED_ID, "another-device")
+        "latest=${latest?.deviceId}@${latest?.pageIndex}, seeded=${seeded?.pageIndex}"
     }
 
     /** What the screen currently says, for assertion messages that would otherwise be a guess. */
