@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -94,6 +95,8 @@ fun ReaderScreen(
     var zoom by remember { mutableStateOf(1f) }
     var restored by remember { mutableStateOf(false) }
     var commentTarget by remember { mutableStateOf<Annotation?>(null) }
+    // The text selection waiting for a colour (PW-060). Null means nothing is selected.
+    var selection by remember(bookId) { mutableStateOf<ReaderSelection?>(null) }
 
     LaunchedEffect(bookId, attempt) {
         load = ReaderLoad.Opening
@@ -266,10 +269,13 @@ fun ReaderScreen(
                     items(d.pageCount) { page ->
                         val image = pages[page]
                         if (image != null) {
-                            // Drag to select (PW-026): a long press starts a band, dragging
-                            // extends it, releasing turns the covered lines into one highlight.
+                            // Select to highlight (PW-026, extended in PW-060): a long press
+                            // starts a band, dragging extends it, and releasing keeps the
+                            // selection so the reader can pick a colour. Two handles on the
+                            // band let the ends be nudged by a line before saving.
                             var selectionStart by remember(page) { mutableStateOf<PagePoint?>(null) }
                             var selectionEnd by remember(page) { mutableStateOf<PagePoint?>(null) }
+                            var resizeEdge by remember(page) { mutableStateOf<ResizeEdge?>(null) }
                             BoxWithConstraints(
                                 Modifier.fillMaxWidth()
                                     .horizontalScroll(androidx.compose.foundation.rememberScrollState()),
@@ -309,44 +315,88 @@ fun ReaderScreen(
                                                 )
                                             }
                                         }
+                                        // A finished selection: the band plus a handle at each end.
+                                        val sel = selection
+                                        if (sel != null && sel.page == page) {
+                                            val lines = spans[page].orEmpty()
+                                            for (i in sel.lines) {
+                                                if (i !in lines.indices) continue
+                                                val r = PageGeometry.toScreen(lines[i].bounds, size.width, size.height)
+                                                drawRect(
+                                                    color = Terracotta.copy(alpha = 0.3f),
+                                                    topLeft = androidx.compose.ui.geometry.Offset(r.left, r.top),
+                                                    size = androidx.compose.ui.geometry.Size(r.width, r.height),
+                                                )
+                                            }
+                                            val (topHandle, bottomHandle) = selectionHandles(lines, sel.lines, size.width, size.height)
+                                            drawCircle(Terracotta, radius = 7.dp.toPx(), center = topHandle)
+                                            drawCircle(Terracotta, radius = 7.dp.toPx(), center = bottomHandle)
+                                        }
                                     }
                                     .pointerInput(page) {
                                         detectDragGesturesAfterLongPress(
                                             onDragStart = { pos ->
-                                                val start = PageGeometry.toPage(
-                                                    pos.x, pos.y, size.width.toFloat(), size.height.toFloat(),
-                                                )
-                                                selectionStart = start
-                                                selectionEnd = start
+                                                val w = size.width.toFloat()
+                                                val h = size.height.toFloat()
+                                                val lines = spans[page].orEmpty()
+                                                val current = selection?.takeIf { it.page == page && it.lines.isNotEmpty() }
+                                                val grab = 30f * density
+                                                val nearHandle = current?.let {
+                                                    val (top, bottom) = selectionHandles(lines, it.lines, w, h)
+                                                    when {
+                                                        (pos - top).getDistance() <= grab -> ResizeEdge.Top
+                                                        (pos - bottom).getDistance() <= grab -> ResizeEdge.Bottom
+                                                        else -> null
+                                                    }
+                                                }
+                                                if (nearHandle != null) {
+                                                    resizeEdge = nearHandle
+                                                } else {
+                                                    resizeEdge = null
+                                                    selection = null
+                                                    val start = PageGeometry.toPage(pos.x, pos.y, w, h)
+                                                    selectionStart = start
+                                                    selectionEnd = start
+                                                }
                                             },
                                             onDrag = { change, _ ->
                                                 change.consume()
-                                                selectionEnd = PageGeometry.toPage(
-                                                    change.position.x, change.position.y,
-                                                    size.width.toFloat(), size.height.toFloat(),
-                                                )
+                                                val w = size.width.toFloat()
+                                                val h = size.height.toFloat()
+                                                val p = PageGeometry.toPage(change.position.x, change.position.y, w, h)
+                                                when (resizeEdge) {
+                                                    ResizeEdge.Top ->
+                                                        selection = selection?.let { sel ->
+                                                            if (sel.page != page) sel else sel.copy(from = p)
+                                                        }
+                                                    ResizeEdge.Bottom ->
+                                                        selection = selection?.let { sel ->
+                                                            if (sel.page != page) sel else sel.copy(to = p)
+                                                        }
+                                                    null -> selectionEnd = p
+                                                }
                                             },
                                             onDragEnd = {
-                                                val from = selectionStart
-                                                val to = selectionEnd
-                                                selectionStart = null
-                                                selectionEnd = null
-                                                if (from != null && to != null) {
-                                                    val lines = spans[page].orEmpty()
-                                                    val picked = PageGeometry.selectBand(lines.map { it.bounds }, from, to)
-                                                    if (picked.isNotEmpty()) {
-                                                        val now = Clock.System.now()
-                                                        scope.launch {
-                                                            annotationsRepo.create(
-                                                                Annotation(
-                                                                    id = newId("hl"), bookId = bookId, pageIndex = page,
-                                                                    type = AnnotationType.HIGHLIGHT,
-                                                                    selectedText = picked.map { lines[it].text }.joinToString(" "),
-                                                                    color = HighlightColors.first(), note = null,
-                                                                    bounds = picked.map { PageGeometry.normalize(lines[it].bounds) },
-                                                                    createdAt = now, updatedAt = now,
-                                                                )
-                                                            )
+                                                if (resizeEdge != null) {
+                                                    resizeEdge = null
+                                                    selection = selection?.let { sel ->
+                                                        if (sel.page != page) sel else sel.copy(
+                                                            lines = PageGeometry.selectBand(
+                                                                spans[page].orEmpty().map { it.bounds }, sel.from, sel.to,
+                                                            ),
+                                                        )
+                                                    }
+                                                } else {
+                                                    val from = selectionStart
+                                                    val to = selectionEnd
+                                                    selectionStart = null
+                                                    selectionEnd = null
+                                                    if (from != null && to != null) {
+                                                        val picked = PageGeometry.selectBand(
+                                                            spans[page].orEmpty().map { it.bounds }, from, to,
+                                                        )
+                                                        if (picked.isNotEmpty()) {
+                                                            selection = ReaderSelection(page, from, to, picked)
                                                         }
                                                     }
                                                 }
@@ -354,6 +404,7 @@ fun ReaderScreen(
                                             onDragCancel = {
                                                 selectionStart = null
                                                 selectionEnd = null
+                                                resizeEdge = null
                                             },
                                         )
                                     }
@@ -394,6 +445,50 @@ fun ReaderScreen(
                     bookmarkedPages = bookmarks.map { it.pageIndex }.toSet(),
                     modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp),
                 ) { page -> scope.launch { listState.scrollToItem(page) } }
+                // A finished selection asks for a colour instead of guessing one.
+                selection?.let { sel ->
+                    HighlightBar(
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = Spacing.lg),
+                        onColor = { hex ->
+                            val lines = spans[sel.page].orEmpty()
+                            val picked = sel.lines.filter { it in lines.indices }
+                            if (picked.isNotEmpty()) {
+                                val now = Clock.System.now()
+                                val annotation = Annotation(
+                                    id = newId("hl"), bookId = bookId, pageIndex = sel.page,
+                                    type = AnnotationType.HIGHLIGHT,
+                                    selectedText = picked.map { lines[it].text }.joinToString(" "),
+                                    color = hex, note = null,
+                                    bounds = picked.map { PageGeometry.normalize(lines[it].bounds) },
+                                    createdAt = now, updatedAt = now,
+                                )
+                                scope.launch { annotationsRepo.create(annotation) }
+                            }
+                            selection = null
+                        },
+                        onNote = {
+                            val lines = spans[sel.page].orEmpty()
+                            val picked = sel.lines.filter { it in lines.indices }
+                            if (picked.isNotEmpty()) {
+                                val now = Clock.System.now()
+                                val annotation = Annotation(
+                                    id = newId("hl"), bookId = bookId, pageIndex = sel.page,
+                                    type = AnnotationType.HIGHLIGHT,
+                                    selectedText = picked.map { lines[it].text }.joinToString(" "),
+                                    color = HighlightColors.first(), note = null,
+                                    bounds = picked.map { PageGeometry.normalize(lines[it].bounds) },
+                                    createdAt = now, updatedAt = now,
+                                )
+                                scope.launch {
+                                    annotationsRepo.create(annotation)
+                                    commentTarget = annotation
+                                }
+                            }
+                            selection = null
+                        },
+                        onCancel = { selection = null },
+                    )
+                }
             }
         }
     }
@@ -622,6 +717,71 @@ private fun PageJumpList(
 
 /** How long a book file may take to arrive from storage before we offer a retry. */
 private const val BOOK_FILE_TIMEOUT_MS = 180_000L
+
+/** A text selection on one page, waiting for a colour (PW-060). */
+private data class ReaderSelection(
+    val page: Int,
+    val from: PagePoint,
+    val to: PagePoint,
+    val lines: List<Int>,
+)
+
+/** Which end of a finished selection a drag is moving. */
+private enum class ResizeEdge { Top, Bottom }
+
+/** Screen positions of the two selection handles: top-left of the first line, bottom-right of the last. */
+private fun selectionHandles(
+    lines: List<PdfTextSpan>,
+    picked: List<Int>,
+    canvasWidth: Float,
+    canvasHeight: Float,
+): Pair<Offset, Offset> {
+    val first = lines.getOrNull(picked.firstOrNull() ?: return Offset.Zero to Offset.Zero) ?: return Offset.Zero to Offset.Zero
+    val last = lines.getOrNull(picked.lastOrNull() ?: return Offset.Zero to Offset.Zero) ?: first
+    val a = PageGeometry.toScreen(first.bounds, canvasWidth, canvasHeight)
+    val b = PageGeometry.toScreen(last.bounds, canvasWidth, canvasHeight)
+    return Offset(a.left, a.top) to Offset(b.right, b.bottom)
+}
+
+/**
+ * The colour bar that appears once text is selected: pick a highlight colour,
+ * add a note with the highlight, or cancel. It reuses the existing annotation
+ * model, palette and sync, so a highlight made here behaves like any other.
+ */
+@Composable
+private fun HighlightBar(
+    modifier: Modifier = Modifier,
+    onColor: (String) -> Unit,
+    onNote: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    Row(
+        modifier.clip(RoundedCornerShape(24.dp)).background(CarouselDark)
+            .padding(horizontal = Spacing.md, vertical = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        HighlightColors.forEach { hex ->
+            Box(
+                Modifier.padding(horizontal = 6.dp).size(28.dp)
+                    .clip(CircleShape).background(parseHighlightColor(hex))
+                    .clickable(role = Role.Button) { onColor(hex) }
+                    .semantics { contentDescription = "Highlight ${highlightColorName(hex)}" },
+            )
+        }
+        Text(
+            "Note",
+            color = OnDark, fontSize = 13.sp,
+            modifier = Modifier.clickable(role = Role.Button, onClick = onNote)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+        )
+        Text(
+            "Cancel",
+            color = OnDarkSecondary, fontSize = 13.sp,
+            modifier = Modifier.clickable(role = Role.Button, onClick = onCancel)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+        )
+    }
+}
 
 /**
  * What the reader is doing before it can draw a page (PW-058). Only [NotFound]
