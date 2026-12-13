@@ -92,14 +92,13 @@ class AndroidReaderFlowTest {
                 lastPage,
             )
             screenshot("resume-last-page")
-            // The counter is deliberately not asserted here. It reports the first page on
-            // screen, and at phone width the contents sidebar leaves a narrow page column,
-            // so several pages fit at once and the counter reads an earlier page even though
-            // the reader did land on the last one (PW-063 report: page sizing on a phone).
-            println(
-                "Pagewise: resumed on a window of ${device.displayWidth}x${device.displayHeight}px " +
-                    "at density ${instrumentation.targetContext.resources.displayMetrics.density}, " +
-                    "stored progress ${storedProgress()}, on screen ${onScreen()}",
+            // One page fills the screen now, so the counter has to name that page (PW-064).
+            assertNotNull(
+                "the reader is on page $PAGE_COUNT but its page counter does not say " +
+                    "$PAGE_COUNT / $PAGE_COUNT (display " +
+                    "${device.displayWidth}x${device.displayHeight}px, " +
+                    "stored progress ${storedProgress()}). On screen: ${onScreen()}",
+                device.findObject(By.textContains("$PAGE_COUNT / $PAGE_COUNT")),
             )
         }
     }
@@ -169,6 +168,27 @@ class AndroidReaderFlowTest {
                 "dragging the top handle down did not shrink the selection " +
                     "(${made.height()}px -> ${shrunk!!.height()}px). On screen: ${onScreen()}",
                 shrunk.height() < made.height(),
+            )
+
+            // Saving it as a highlight: the stored rectangle has to land on the same lines.
+            // This is the same mapping the selection band uses, checked against a real
+            // window width (PW-064).
+            val swatch = device.wait(Until.findObject(By.desc("Highlight Amber")), 8_000)
+            assertNotNull(
+                "the colour bar never offered a colour to save with. On screen: ${onScreen()}",
+                swatch,
+            )
+            swatch!!.click()
+            SystemClock.sleep(1_500)
+            screenshot("highlight-saved")
+            val saved = changedArea(blank, screenshotBitmap(), pageBounds)
+            assertNotNull("the saved highlight is not drawn on the page", saved)
+            val savedHeight = saved!!.height()
+            assertTrue(
+                "the saved highlight does not sit on the selected lines " +
+                    "(selection ${shrunk.height()}px, highlight ${savedHeight}px). " +
+                    "On screen: ${onScreen()}",
+                abs(savedHeight - shrunk.height()) <= 16,
             )
         }
     }

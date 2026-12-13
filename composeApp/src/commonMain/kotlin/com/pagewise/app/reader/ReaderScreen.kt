@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
@@ -308,6 +309,9 @@ fun ReaderScreen(
                     state = listState,
                     modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
+                    // Scrolling still runs continuously, but a fling settles on a page edge,
+                    // so the page you are looking at is the page the counter names (PW-064).
+                    flingBehavior = rememberSnapFlingBehavior(listState),
                 ) {
                     items(d.pageCount) { page ->
                         val image = pages[page]
@@ -322,6 +326,14 @@ fun ReaderScreen(
                             // The page's laid-out size, so the selection handles can be placed as
                             // real nodes instead of only painted (PW-063).
                             var pageSize by remember(page) { mutableStateOf(IntSize.Zero) }
+                            Box(
+                                // One page per screen even when the page is short: the page
+                                // is centred in a row as tall as the window, so scrolling moves
+                                // from page to page and the counter matches the screen
+                                // (PW-064). A page taller than the window still scrolls.
+                                Modifier.fillMaxWidth().heightIn(min = maxHeight),
+                                contentAlignment = Alignment.Center,
+                            ) {
                             BoxWithConstraints(
                                 Modifier.fillMaxWidth()
                                     .horizontalScroll(androidx.compose.foundation.rememberScrollState()),
@@ -498,6 +510,7 @@ fun ReaderScreen(
                                     SelectionHandleMarker(topHandle, "Selection start handle")
                                     SelectionHandleMarker(bottomHandle, "Selection end handle")
                                 }
+                            }
                             }
                             }
                         } else {
