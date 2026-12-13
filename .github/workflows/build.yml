@@ -54,7 +54,14 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
-          script: ./gradlew :composeApp:connectedDebugAndroidTest --stacktrace
+          script: |
+            ./gradlew :composeApp:connectedDebugAndroidTest --stacktrace || gradle_status=$?
+            mkdir -p device-shots
+            for f in $(adb shell run-as com.pagewise.app ls files/shots 2>/dev/null | tr -d '\r' | grep -E '\.png$'); do
+              adb exec-out run-as com.pagewise.app cat "files/shots/$f" > "device-shots/$f"
+            done
+            ls -l device-shots || true
+            exit ${gradle_status:-0}
       - name: Name the flow that broke
         if: always()
         run: python3 scripts/android-flow-summary.py
@@ -66,6 +73,7 @@ jobs:
           path: |
             composeApp/build/reports/androidTests/**
             composeApp/build/outputs/androidTest-results/**
+            device-shots/**
           if-no-files-found: warn
 
   package-web:

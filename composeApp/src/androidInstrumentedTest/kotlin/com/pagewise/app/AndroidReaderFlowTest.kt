@@ -82,9 +82,11 @@ class AndroidReaderFlowTest {
                     "(page 3 of 3). On screen: ${onScreen()}",
                 thirdPage,
             )
+            screenshot("resume-page-3")
             // And the counter has to say so too, on a phone-width toolbar.
             assertNotNull(
-                "the reader is on page 3 but its page counter does not say 3 / 3. " +
+                "the reader is on page 3 but its page counter does not say 3 / 3 " +
+                    "(display ${device.displayWidth}x${device.displayHeight}px). " +
                     "On screen: ${onScreen()}",
                 device.findObject(By.textContains("3 / 3")),
             )
@@ -128,6 +130,7 @@ class AndroidReaderFlowTest {
                 topBounds.centerX(), topBounds.centerY(),
                 topBounds.centerX(), topBounds.centerY() + lineStep,
             )
+            screenshot("selection-after-handle-drag")
             val afterDrag = selectedLineCount()
             assertNotNull("dragging the handle lost the selection entirely", afterDrag)
             assertTrue(
@@ -139,6 +142,15 @@ class AndroidReaderFlowTest {
     }
 
     // --- helpers -------------------------------------------------------------------
+
+    /**
+     * Keeps a picture of the device for the run's artifacts. A failing flow is much easier
+     * to judge from the screen than from a stack trace, and a passing one is the evidence.
+     */
+    private fun screenshot(name: String) {
+        val dir = File(instrumentation.targetContext.filesDir, "shots").apply { mkdirs() }
+        runCatching { device.takeScreenshot(File(dir, "$name.png")) }
+    }
 
     /** What the screen currently says, for assertion messages that would otherwise be a guess. */
     private fun onScreen(): String {
