@@ -31,6 +31,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,6 +65,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 import kotlin.time.Clock
 import org.koin.compose.koinInject
 
@@ -305,6 +309,9 @@ fun ReaderScreen(
                             var selectionStart by remember(page) { mutableStateOf<PagePoint?>(null) }
                             var selectionEnd by remember(page) { mutableStateOf<PagePoint?>(null) }
                             var resizeEdge by remember(page) { mutableStateOf<ResizeEdge?>(null) }
+                            // The page's laid-out size, so the selection handles can be placed as
+                            // real nodes instead of only painted (PW-063).
+                            var pageSize by remember(page) { mutableStateOf(IntSize.Zero) }
                             BoxWithConstraints(
                                 Modifier.fillMaxWidth()
                                     .horizontalScroll(androidx.compose.foundation.rememberScrollState()),
@@ -313,6 +320,7 @@ fun ReaderScreen(
                             Box(
                                 Modifier.width(pageWidth).padding(vertical = 8.dp)
                                     .aspectRatio(image.width.toFloat() / image.height.toFloat())
+                                    .onSizeChanged { pageSize = it }
                                     // Exposes how much text is selected, which is what the
                                     // emulator test reads back after dragging a handle (PW-063).
                                     .semantics {
@@ -466,6 +474,20 @@ fun ReaderScreen(
                                     modifier = Modifier.fillMaxSize(),
                                     contentScale = ContentScale.FillBounds,
                                 )
+                                // The handles are painted on the page, but they also need to be
+                                // reachable: a screen reader has to be able to say where a
+                                // selection starts and ends, and the emulator test drags one of
+                                // these (PW-063). These markers sit exactly on the painted dots
+                                // and take no touches of their own.
+                                val marked = selection
+                                if (marked != null && marked.page == page && pageSize != IntSize.Zero) {
+                                    val (topHandle, bottomHandle) = selectionHandles(
+                                        spans[page].orEmpty(), marked.lines,
+                                        pageSize.width.toFloat(), pageSize.height.toFloat(),
+                                    )
+                                    SelectionHandleMarker(topHandle, "Selection start handle")
+                                    SelectionHandleMarker(bottomHandle, "Selection end handle")
+                                }
                             }
                             }
                         } else {
@@ -762,6 +784,20 @@ private data class ReaderSelection(
     val to: PagePoint,
     val lines: List<Int>,
 )
+
+/** A selection handle that can be found by a screen reader, drawn by the page itself. */
+@Composable
+private fun SelectionHandleMarker(center: Offset, label: String) {
+    val radius = with(androidx.compose.ui.platform.LocalDensity.current) { 14.dp.toPx() }
+    Box(
+        Modifier
+            .offset {
+                IntOffset((center.x - radius).roundToInt(), (center.y - radius).roundToInt())
+            }
+            .size(28.dp)
+            .semantics { contentDescription = label },
+    )
+}
 
 /** Which end of a finished selection a drag is moving. */
 private enum class ResizeEdge { Top, Bottom }

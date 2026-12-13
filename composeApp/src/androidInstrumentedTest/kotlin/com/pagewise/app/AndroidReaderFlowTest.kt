@@ -74,9 +74,10 @@ class AndroidReaderFlowTest {
         seedBook(progressOnAnotherDevice = 2)
         ActivityScenario.launch(MainActivity::class.java).use {
             openSeededBook()
-            val counter = device.wait(Until.findObject(By.text("3 / 3")), READER_TIMEOUT_MS)
+            val counter = device.wait(Until.findObject(By.textContains("3 / 3")), READER_TIMEOUT_MS)
             assertNotNull(
-                "the book did not resume at the position another device left it on (page 3 of 3)",
+                "the book did not resume at the position another device left it on " +
+                    "(page 3 of 3). On screen: ${onScreen()}",
                 counter,
             )
         }
@@ -105,18 +106,45 @@ class AndroidReaderFlowTest {
             assertNotNull("the selection did not report how much it covered", selectedLines)
             assertTrue("the selection was empty", (selectedLines ?: 0) > 0)
 
-            // Drag the top handle down; the selection must shrink rather than disappear.
-            longPressDrag(width / 10, (height * 0.32f).toInt(), width / 10, (height * 0.52f).toInt())
+            // Drag the top handle down by about one line; the selection must shrink rather
+            // than disappear. The handle is a real node, so the drag starts on it.
+            val top = device.wait(Until.findObject(By.desc("Selection start handle")), TIMEOUT_MS)
+            val bottom = device.findObject(By.desc("Selection end handle"))
+            assertNotNull("the selection drew no grabbable start handle", top)
+            assertNotNull("the selection drew no grabbable end handle", bottom)
+            val topBounds = top!!.visibleBounds
+            val bottomBounds = bottom!!.visibleBounds
+            val lineStep = ((bottomBounds.centerY() - topBounds.centerY()) / (selectedLines ?: 1))
+                .coerceAtLeast(8)
+            longPressDrag(
+                topBounds.centerX(), topBounds.centerY(),
+                topBounds.centerX(), topBounds.centerY() + lineStep,
+            )
             val afterDrag = selectedLineCount()
             assertNotNull("dragging the handle lost the selection entirely", afterDrag)
             assertTrue(
-                "dragging the top handle down did not shrink the selection ($selectedLines -> $afterDrag)",
+                "dragging the top handle down by one line did not shrink the selection " +
+                    "($selectedLines -> $afterDrag). On screen: ${onScreen()}",
                 (afterDrag ?: 0) < (selectedLines ?: 0),
             )
         }
     }
 
     // --- helpers -------------------------------------------------------------------
+
+    /** What the screen currently says, for assertion messages that would otherwise be a guess. */
+    private fun onScreen(): String {
+        val dump = File(instrumentation.targetContext.cacheDir, "hierarchy.xml")
+        device.dumpWindowHierarchy(dump)
+        val xml = runCatching { dump.readText() }.getOrDefault("")
+        val texts = Regex("(?:text|content-desc)=\"([^\"]+)\"").findAll(xml)
+            .map { it.groupValues[1] }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .take(25)
+            .joinToString(" | ")
+        return texts.ifBlank { "(nothing readable on screen)" }
+    }
 
     private fun openSeededBook() {
         val card = device.wait(Until.findObject(By.text(SEEDED_TITLE)), TIMEOUT_MS)
