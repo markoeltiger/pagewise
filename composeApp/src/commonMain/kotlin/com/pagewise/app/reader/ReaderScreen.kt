@@ -49,6 +49,7 @@ import com.pagewise.core.repository.AnnotationRepository
 import com.pagewise.core.repository.BookRepository
 import com.pagewise.core.repository.BookmarkRepository
 import com.pagewise.core.repository.ReadingProgressRepository
+import com.pagewise.data.BookFileFetcher
 import com.pagewise.pdf.PdfDocument
 import com.pagewise.pdf.PdfOutlineItem
 import com.pagewise.pdf.PdfSource
@@ -56,6 +57,7 @@ import com.pagewise.pdf.PdfTextSpan
 import com.pagewise.pdf.platformPdfEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import kotlin.time.Clock
 import org.koin.compose.koinInject
@@ -71,6 +73,7 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
     val progress = koinInject<ReadingProgressRepository>()
     val annotationsRepo = koinInject<AnnotationRepository>()
     val bookmarkRepo = koinInject<BookmarkRepository>()
+    val fileFetcher = koinInject<BookFileFetcher>()
     val scope = rememberCoroutineScope()
     val annotations by annotationsRepo.observeAnnotations(bookId).collectAsState(initial = emptyList())
     val bookmarks by bookmarkRepo.observeBookmarks(bookId).collectAsState(initial = emptyList())
@@ -78,7 +81,8 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
     var book by remember { mutableStateOf<Book?>(null) }
     var doc by remember { mutableStateOf<PdfDocument?>(null) }
     var outline by remember { mutableStateOf<List<PdfOutlineItem>>(emptyList()) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var load by remember(bookId) { mutableStateOf(ReaderLoad.Opening) }
+    var attempt by remember(bookId) { mutableStateOf(0) }
     val listState = rememberLazyListState()
     val pages = remember { mutableStateMapOf<Int, ImageBitmap>() }
     val spans = remember { mutableStateMapOf<Int, List<PdfTextSpan>>() }
@@ -86,9 +90,30 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
     var restored by remember { mutableStateOf(false) }
     var commentTarget by remember { mutableStateOf<Annotation?>(null) }
 
-    LaunchedEffect(bookId) {
+    LaunchedEffect(bookId, attempt) {
+        load = ReaderLoad.Opening
         try {
-            val b = books.getBook(bookId) ?: run { error = "Book not found"; return@LaunchedEffect }
+            val found = books.getBook(bookId)
+            if (found == null) {
+                load = ReaderLoad.NotFound
+                return@LaunchedEffect
+            }
+            book = found
+            // The record of a book reaches this device before the PDF does. Until the
+            // file lands, the honest state is "downloading", not "missing" (PW-058).
+            if (!fileFetcher.isLocal(found.id)) {
+                load = ReaderLoad.Downloading
+                val arrived = withTimeoutOrNull(BOOK_FILE_TIMEOUT_MS) {
+                    fileFetcher.ensureLocal(found.id)
+                } ?: false
+                if (!arrived) {
+                    load = ReaderLoad.DownloadFailed
+                    return@LaunchedEffect
+                }
+                load = ReaderLoad.Opening
+            }
+            // The download writes the local path onto the book row, so re-read it.
+            val b = books.getBook(bookId) ?: found
             book = b
             val opened = withContext(Dispatchers.Default) {
                 platformPdfEngine().open(PdfSource.LocalFile(b.fileId))
@@ -104,16 +129,18 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
                 listState.scrollToItem(saved.pageIndex.coerceIn(0, opened.pageCount - 1))
             }
         } catch (t: Throwable) {
-            error = t.message ?: "Could not open PDF"
+            load = ReaderLoad.OpenFailed(t.message ?: "Could not open this book")
         }
     }
     DisposableEffect(bookId) { onDispose { runCatching { doc?.close() } } }
 
     val d = doc
-    if (error != null) {
-        Box(Modifier.fillMaxSize().background(Ivory), contentAlignment = Alignment.Center) {
-            Text(error!!, color = Ink)
-        }
+    if (load !is ReaderLoad.Opening) {
+        ReaderLoadPanel(
+            load = load,
+            onRetry = { attempt += 1 },
+            onClose = onClose,
+        )
         return
     }
     if (d == null || book == null || !restored) {
@@ -576,6 +603,86 @@ private fun PageJumpList(
                     fontSize = 12.sp,
                 )
             }
+        }
+    }
+}
+
+/** How long a book file may take to arrive from storage before we offer a retry. */
+private const val BOOK_FILE_TIMEOUT_MS = 180_000L
+
+/**
+ * What the reader is doing before it can draw a page (PW-058). Only [NotFound]
+ * means the book does not exist; everything else is a state the user can wait
+ * out or retry.
+ */
+internal sealed interface ReaderLoad {
+    /** Opening the file, or waiting on the download to finish writing it. */
+    data object Opening : ReaderLoad
+
+    /** The record is here, the PDF is still arriving from storage. */
+    data object Downloading : ReaderLoad
+
+    /** The download did not finish: no connection, or the file is not in storage. */
+    data object DownloadFailed : ReaderLoad
+
+    /** No such book in the library. */
+    data object NotFound : ReaderLoad
+
+    /** The bytes are here but the PDF could not be parsed. */
+    data class OpenFailed(val message: String) : ReaderLoad
+}
+
+/**
+ * Full-screen state for the reader while a book is not drawable yet. A download
+ * in progress says so, and the book opens by itself the moment the file lands
+ * because the loader is still waiting on it.
+ */
+@Composable
+private fun ReaderLoadPanel(load: ReaderLoad, onRetry: () -> Unit, onClose: () -> Unit) {
+    val (title, detail) = when (load) {
+        ReaderLoad.Opening -> "Opening" to null
+        ReaderLoad.Downloading ->
+            "Downloading this book" to
+                "It is in your library but the file has not finished arriving on this device. " +
+                "It will open by itself as soon as it lands."
+        ReaderLoad.DownloadFailed ->
+            "Could not download this book" to
+                "The file did not arrive. Check your connection and try again."
+        ReaderLoad.NotFound -> "This book is not in your library" to null
+        is ReaderLoad.OpenFailed -> "Could not open this book" to load.message
+    }
+    Box(Modifier.fillMaxSize().background(Ivory), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.widthIn(max = 360.dp).padding(Spacing.lg),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (load is ReaderLoad.Opening || load is ReaderLoad.Downloading) {
+                CircularProgressIndicator(color = TerracottaBright)
+                Spacer(Modifier.height(Spacing.lg))
+            }
+            Text(
+                title,
+                style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+                color = Ink,
+            )
+            if (detail != null) {
+                Spacer(Modifier.height(Spacing.sm))
+                Text(detail, color = InkSecondary, fontSize = 14.sp)
+            }
+            val retryable = load is ReaderLoad.DownloadFailed || load is ReaderLoad.OpenFailed
+            if (retryable) {
+                Spacer(Modifier.height(Spacing.lg))
+                AppPrimaryButton(text = "Try again", onClick = onRetry)
+            }
+            Spacer(Modifier.height(Spacing.md))
+            Text(
+                "Back to library",
+                color = Terracotta,
+                style = androidx.compose.material3.MaterialTheme.typography.labelLarge,
+                modifier = Modifier
+                    .clickable(role = Role.Button, onClick = onClose)
+                    .padding(vertical = Spacing.sm),
+            )
         }
     }
 }

@@ -32,6 +32,7 @@ import com.pagewise.core.repository.CollectionRepository
 import com.pagewise.core.usecase.GetLibrary
 import com.pagewise.pdf.PdfSource
 import com.pagewise.pdf.platformPdfEngine
+import com.pagewise.sync.SyncEngine
 import kotlin.time.Clock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -49,11 +50,15 @@ fun LibraryScreen(onOpenBook: (String) -> Unit) {
     val getLibrary = koinInject<GetLibrary>()
     val bookRepo = koinInject<BookRepository>()
     val collectionRepo = koinInject<CollectionRepository>()
+    val syncEngine = koinInject<SyncEngine>()
     val scope = rememberCoroutineScope()
     val loadedBooks by getLibrary().collectAsState(initial = null)
     LaunchedEffect(loadedBooks) {
         if (loadedBooks != null) StartupTiming.report("library loaded")
     }
+    // Pull once on entering the library so a book added on another device shows up
+    // now rather than at the next ten second tick (PW-058).
+    LaunchedEffect(Unit) { runCatching { syncEngine.syncNow() } }
     val collections by collectionRepo.observeCollections().collectAsState(initial = emptyList())
     var activeCollection by remember { mutableStateOf<String?>(null) }
     var editingBook by remember { mutableStateOf<Book?>(null) }

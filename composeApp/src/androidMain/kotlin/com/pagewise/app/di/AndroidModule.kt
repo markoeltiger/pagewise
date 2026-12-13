@@ -8,7 +8,9 @@ import com.pagewise.core.repository.BookRepository
 import com.pagewise.core.repository.NoteRepository
 import com.pagewise.core.repository.ReadingProgressRepository
 import com.pagewise.data.AndroidBookFiles
+import com.pagewise.data.roomBookFileFetcher
 import com.pagewise.data.AndroidBookImport
+import com.pagewise.data.BookFileFetcher
 import com.pagewise.data.StorageReconciler
 import com.pagewise.data.RoomAnnotationRepository
 import com.pagewise.data.RoomBookRepository
@@ -58,6 +60,9 @@ actual val platformModule = module {
     single<PostSyncTask> {
         StorageReconciler(get(), get(), get(), AndroidBookFiles(AndroidContextHolder.context),
             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default))
+    }
+    single<BookFileFetcher> {
+        roomBookFileFetcher(get(), get(), get(), AndroidBookFiles(AndroidContextHolder.context))
     }
     single<CursorStore> { InMemoryCursorStore() }
     single<SessionStorage> {

@@ -39,6 +39,8 @@ device, a browser or a person; **none** = nothing checks it.
 | Sign in, sign out, session survives restart | manual | manual (session file permissions fixed in PW-048, untested) | manual |
 | Sync up: local edit reaches the server | auto (transport + outbox) | auto | manual |
 | Sync down: remote change reaches the device | auto (ChangeDownloader, CrossDeviceSyncTest) | auto | manual |
+| A book whose file is still arriving opens by itself (says downloading, not missing) | auto (BookFileFetcherTest) | auto (same code) | manual |
+| A failed book-file download offers Try again instead of a stuck spinner | auto (BookFileFetcherTest) | auto (same code) | manual |
 | Conflict: two edits at the same revision | auto | auto | manual |
 | Delete a book propagates as a tombstone | auto (unit) | auto (unit) | manual |
 | Delete a book also removes the cloud file | auto (BookFileCleanupTest + CloudDataServiceTest) | auto | auto (same shared code) |

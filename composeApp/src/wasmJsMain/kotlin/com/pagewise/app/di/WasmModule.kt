@@ -1,6 +1,8 @@
 package com.pagewise.app.di
 
 import com.pagewise.app.idb.IdbBookFileSource
+import com.pagewise.app.idb.idbStoreFile
+import com.pagewise.data.BookFileFetcher
 import com.pagewise.app.idb.IdbChangeApplier
 import com.pagewise.app.idb.IdbCursorStore
 import com.pagewise.app.idb.IdbOutboxStore
@@ -35,6 +37,8 @@ import com.pagewise.sync.PostSyncTask
 import com.pagewise.sync.RemoteChangeApplier
 import com.pagewise.sync.auth.LocalStorageSessionStorage
 import com.pagewise.sync.auth.SessionStorage
+import com.pagewise.sync.auth.AuthApi
+import com.pagewise.sync.storage.StorageApi
 import kotlin.js.JsAny
 import kotlin.js.Promise
 import kotlinx.coroutines.await
@@ -208,6 +212,27 @@ actual val platformModule = module {
     single<RemoteChangeApplier> { IdbChangeApplier() }
     single<CursorStore> { IdbCursorStore() }
     single<SessionStorage> { LocalStorageSessionStorage() }
+    single<BookFileFetcher> {
+        val storage = get<StorageApi>()
+        val auth = get<AuthApi>()
+        val books = IdbStore("books", Book.serializer()) { it.id }
+        val files = IdbBookFileSource()
+        BookFileFetcher(
+            localPath = { bookId ->
+                books.get(bookId)?.let { book -> book.fileId.takeIf { files.bytesFor(it) != null } }
+            },
+            fetchBytes = { bookId ->
+                auth.currentSession?.user?.id?.let { owner ->
+                    runCatching { storage.download(storage.pathFor(owner, bookId)) }.getOrNull()
+                }
+            },
+            save = { bookId, bytes ->
+                books.get(bookId)?.let { book ->
+                    runCatching { idbStoreFile(book.fileId, bytes) }.getOrNull()?.let { book.fileId }
+                }
+            },
+        )
+    }
     single<DeviceIdProvider> { LocalStorageDeviceIdProvider() }
     single<BookFileSource> { IdbBookFileSource() }
     single<PostSyncTask> {
