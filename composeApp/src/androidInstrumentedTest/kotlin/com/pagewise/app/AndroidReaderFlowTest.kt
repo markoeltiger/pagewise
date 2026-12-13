@@ -117,8 +117,8 @@ class AndroidReaderFlowTest {
             val pageBounds = page!!.visibleBounds
             val pressX = pageBounds.centerX()
             longPressDrag(
-                pressX, pageBounds.top + (pageBounds.height() * 0.3f).toInt(),
-                pressX, pageBounds.top + (pageBounds.height() * 0.8f).toInt(),
+                pressX, pageBounds.top + (pageBounds.height() * 0.2f).toInt(),
+                pressX, pageBounds.top + (pageBounds.height() * 0.65f).toInt(),
             )
 
             assertNotNull(

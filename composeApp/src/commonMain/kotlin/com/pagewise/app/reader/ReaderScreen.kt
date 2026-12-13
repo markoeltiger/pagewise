@@ -212,16 +212,20 @@ fun ReaderScreen(
             cap = pageRenderScaleCap(),
         )
         for (page in (currentPage.value - 1)..(currentPage.value + 2)) {
-            if (page in 0 until d.pageCount && !pages.containsKey(page)) {
-                val png = withContext(Dispatchers.Default) { d.renderPagePng(page, renderScale) }
-                pages[page] = decodeImageBitmap(png)
-            }
-            if (page in 0 until d.pageCount && !spans.containsKey(page)) {
+            if (page !in 0 until d.pageCount) continue
+            // The text layer loads before the bitmap on purpose. Rendering a page takes
+            // long enough that a long press right after the page appears used to select
+            // nothing, which reads as a broken selection (PW-063).
+            if (!spans.containsKey(page)) {
                 spans[page] = runCatching {
                     withContext(Dispatchers.Default) { d.textSpans(page) }
                 }.onFailure {
                     println("Pagewise: textSpans(page $page) failed: ${it.message}")
                 }.getOrDefault(emptyList())
+            }
+            if (!pages.containsKey(page)) {
+                val png = withContext(Dispatchers.Default) { d.renderPagePng(page, renderScale) }
+                pages[page] = decodeImageBitmap(png)
             }
         }
         // Evict far-away pages so large documents don't grow memory without bound
