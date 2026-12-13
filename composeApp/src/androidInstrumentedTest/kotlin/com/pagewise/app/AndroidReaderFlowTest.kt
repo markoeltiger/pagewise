@@ -74,11 +74,19 @@ class AndroidReaderFlowTest {
         seedBook(progressOnAnotherDevice = 2)
         ActivityScenario.launch(MainActivity::class.java).use {
             openSeededBook()
-            val counter = device.wait(Until.findObject(By.textContains("3 / 3")), READER_TIMEOUT_MS)
+            // Which page is on screen is the flow itself: the third page's bitmap is only
+            // composed while it is visible.
+            val thirdPage = device.wait(Until.findObject(By.desc("Page 3")), READER_TIMEOUT_MS)
             assertNotNull(
                 "the book did not resume at the position another device left it on " +
                     "(page 3 of 3). On screen: ${onScreen()}",
-                counter,
+                thirdPage,
+            )
+            // And the counter has to say so too, on a phone-width toolbar.
+            assertNotNull(
+                "the reader is on page 3 but its page counter does not say 3 / 3. " +
+                    "On screen: ${onScreen()}",
+                device.findObject(By.textContains("3 / 3")),
             )
         }
     }
@@ -141,7 +149,7 @@ class AndroidReaderFlowTest {
             .map { it.groupValues[1] }
             .filter { it.isNotBlank() }
             .distinct()
-            .take(25)
+            .take(60)
             .joinToString(" | ")
         return texts.ifBlank { "(nothing readable on screen)" }
     }
