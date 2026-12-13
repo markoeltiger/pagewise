@@ -139,7 +139,7 @@ class AndroidReaderFlowTest {
             if (selectedLines == null) {
                 screenshot("selection-failed")
                 throw AssertionError(
-                    "selecting text did not show the colour bar after three attempts. " +
+                    "selecting text did not show the colour bar after two attempts. " +
                         "On screen: ${onScreen()}",
                 )
             }

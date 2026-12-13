@@ -61,6 +61,7 @@ import com.pagewise.pdf.PdfOutlineItem
 import com.pagewise.pdf.PdfSource
 import com.pagewise.pdf.PdfTextSpan
 import com.pagewise.pdf.platformPdfEngine
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -217,11 +218,18 @@ fun ReaderScreen(
             // long enough that a long press right after the page appears used to select
             // nothing, which reads as a broken selection (PW-063).
             if (!spans.containsKey(page)) {
-                spans[page] = runCatching {
+                spans[page] = try {
                     withContext(Dispatchers.Default) { d.textSpans(page) }
-                }.onFailure {
-                    println("Pagewise: textSpans(page $page) failed: ${it.message}")
-                }.getOrDefault(emptyList())
+                } catch (cancelled: CancellationException) {
+                    // The effect restarts whenever the visible page or the window changes,
+                    // and a cancelled load is not an empty text layer: caching an empty one
+                    // left that page unable to select anything for the rest of the session
+                    // (PW-063).
+                    throw cancelled
+                } catch (failed: Throwable) {
+                    println("Pagewise: textSpans(page $page) failed: ${failed.message}")
+                    emptyList()
+                }
             }
             if (!pages.containsKey(page)) {
                 val png = withContext(Dispatchers.Default) { d.renderPagePng(page, renderScale) }
