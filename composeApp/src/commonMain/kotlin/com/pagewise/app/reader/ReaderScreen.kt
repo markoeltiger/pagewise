@@ -35,6 +35,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pagewise.app.decodeImageBitmap
@@ -670,45 +671,56 @@ private fun ReaderToolbar(
     onToggleBookmark: () -> Unit,
     onClose: () -> Unit,
 ) {
-    Row(
-        Modifier.fillMaxWidth().height(52.dp).background(RailDark).padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(
-            onClick = onClose,
-            modifier = Modifier.semantics { contentDescription = "Back to library" },
+    BoxWithConstraints(Modifier.fillMaxWidth().height(52.dp).background(RailDark)) {
+        // A narrow phone cannot hold every control at once, and the page counter is the one
+        // that has to survive: the zoom buttons drop out below 360dp and pinching still
+        // zooms. Without this the counter was laid out past the right edge and vanished
+        // (PW-063).
+        val compact = maxWidth < 360.dp
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("←", color = OnDark, fontSize = 18.sp)
-        }
-        Text("My library / $title", color = OnDarkSecondary, fontSize = 13.sp,
-            maxLines = 1, modifier = Modifier.weight(1f))
-        IconButton(
-            onClick = { onZoom(0.8f) },
-            modifier = Modifier.semantics { contentDescription = "Zoom out" },
-        ) {
-            Text("−", color = OnDarkSecondary, fontSize = 18.sp)
-        }
-        Text("${(zoom * 100).toInt()}%", color = OnDarkSecondary, fontSize = 11.sp)
-        IconButton(
-            onClick = { onZoom(1.25f) },
-            modifier = Modifier.semantics { contentDescription = "Zoom in" },
-        ) {
-            Text("+", color = OnDarkSecondary, fontSize = 16.sp)
-        }
-        IconButton(onClick = onToggleBookmark) {
-            Icon(
-                AppIcons.Star, contentDescription = "Bookmark page",
-                // TerracottaBright keeps a marked page visible on the dark toolbar (5.3:1).
-                tint = if (bookmarked) TerracottaBright else OnDarkSecondary,
+            IconButton(
+                onClick = onClose,
+                modifier = Modifier.semantics { contentDescription = "Back to library" },
+            ) {
+                Text("←", color = OnDark, fontSize = 18.sp)
+            }
+            Text(
+                "My library / $title", color = OnDarkSecondary, fontSize = 13.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )
-        }
-        Box(
-            Modifier.clip(RoundedCornerShape(16.dp))
-                .background(RailDark)
-                .padding(horizontal = 12.dp, vertical = 5.dp),
-        ) {
-            Text("${page + 1} / $total", color = TerracottaBright, fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold)
+            if (!compact) {
+                IconButton(
+                    onClick = { onZoom(0.8f) },
+                    modifier = Modifier.semantics { contentDescription = "Zoom out" },
+                ) {
+                    Text("−", color = OnDarkSecondary, fontSize = 18.sp)
+                }
+                Text("${(zoom * 100).toInt()}%", color = OnDarkSecondary, fontSize = 11.sp)
+                IconButton(
+                    onClick = { onZoom(1.25f) },
+                    modifier = Modifier.semantics { contentDescription = "Zoom in" },
+                ) {
+                    Text("+", color = OnDarkSecondary, fontSize = 16.sp)
+                }
+            }
+            IconButton(onClick = onToggleBookmark) {
+                Icon(
+                    AppIcons.Star, contentDescription = "Bookmark page",
+                    // TerracottaBright keeps a marked page visible on the dark toolbar (5.3:1).
+                    tint = if (bookmarked) TerracottaBright else OnDarkSecondary,
+                )
+            }
+            Box(
+                Modifier.clip(RoundedCornerShape(16.dp))
+                    .background(RailDark)
+                    .padding(horizontal = 12.dp, vertical = 5.dp),
+            ) {
+                Text("${page + 1} / $total", color = TerracottaBright, fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }
