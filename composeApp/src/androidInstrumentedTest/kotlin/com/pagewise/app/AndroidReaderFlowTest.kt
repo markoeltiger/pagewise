@@ -13,6 +13,7 @@ import com.pagewise.app.di.initPagewiseAndroid
 import com.pagewise.database.BookEntity
 import com.pagewise.database.ReadingProgressEntity
 import com.pagewise.database.createDatabase
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPage
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
@@ -45,6 +46,10 @@ class AndroidReaderFlowTest {
     @Before
     fun setUp() {
         device = UiDevice.getInstance(instrumentation)
+        // PDFBox on Android reads its font metrics out of the APK's assets, so it needs the
+        // context before it can build a font. The app does this on its own read path; the test
+        // writes its seed book before the app starts, so it has to do it too.
+        PDFBoxResourceLoader.init(instrumentation.targetContext)
         initPagewiseAndroid(instrumentation.targetContext)
     }
 
