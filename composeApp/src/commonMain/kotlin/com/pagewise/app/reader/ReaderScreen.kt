@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.pagewise.app.decodeImageBitmap
 import com.pagewise.app.deviceId
 import com.pagewise.app.newId
+import com.pagewise.app.pageRenderScaleCap
 import com.pagewise.app.theme.*
 import com.pagewise.app.ui.AppIcons
 import com.pagewise.core.geometry.PageGeometry
