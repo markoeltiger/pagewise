@@ -146,7 +146,7 @@ fun LibraryScreen(onOpenBook: (String) -> Unit) {
                 }
             }
             else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                items(books.size, key = { books[i].id }) { i ->
+                items(books.size, key = { books[it].id }) { i ->
                     BookRow(
                         books[i], covers, onOpenBook,
                         progress = latestProgress[books[i].id],
