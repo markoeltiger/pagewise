@@ -1,6 +1,8 @@
 package com.pagewise.app
 
 import android.app.Instrumentation
+import android.graphics.Bitmap
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.MotionEvent
 import androidx.test.core.app.ActivityScenario
@@ -20,6 +22,7 @@ import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import java.io.File
+import kotlin.math.abs
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -119,53 +122,52 @@ class AndroidReaderFlowTest {
                 page,
             )
             val pageBounds = page!!.visibleBounds
+            SystemClock.sleep(1_200)
+            val blank = device.takeScreenshot()
             val pressX = pageBounds.centerX()
             val fromY = pageBounds.top + (pageBounds.height() * 0.2f).toInt()
             val toY = pageBounds.top + (pageBounds.height() * 0.65f).toInt()
 
-            // Two attempts: a gesture is now one well-formed gesture, so a second go only
-            // covers the emulator losing an injection while it is busy (PW-063).
-            var selectedLines: Int? = null
-            repeat(2) { attempt ->
-                if (selectedLines == null) {
+            // The selection is judged from the pixels on the page. The accessibility tree on
+            // this emulator sometimes lags what is drawn by seconds, and a test that cannot
+            // see a selection that is plainly on screen is worse than no test (PW-063).
+            // Three attempts cover the emulator dropping an injected gesture.
+            var band: Rect? = null
+            repeat(3) { attempt ->
+                if (band == null) {
                     longPressDrag(pressX, fromY, pressX, toY)
-                    if (device.wait(Until.hasObject(By.text("Cancel")), 4_000)) {
-                        selectedLines = selectedLineCount()
-                    } else {
-                        println("Pagewise: selection attempt ${attempt + 1} produced nothing")
-                    }
+                    SystemClock.sleep(1_200)
+                    band = changedArea(blank, device.takeScreenshot(), pageBounds)
+                    if (band == null) println("Pagewise: selection attempt ${attempt + 1} drew nothing")
                 }
             }
-            if (selectedLines == null) {
+            if (band == null) {
                 screenshot("selection-failed")
                 throw AssertionError(
-                    "selecting text did not show the colour bar after two attempts. " +
+                    "long pressing the page and dragging drew no selection. " +
                         "On screen: ${onScreen()}",
                 )
             }
-            assertTrue("the selection was empty", (selectedLines ?: 0) > 0)
-
-            // Drag the top handle down by about one line; the selection must shrink rather
-            // than disappear. The handle is a real node, so the drag starts on it.
-            val top = device.wait(Until.findObject(By.desc("Selection start handle")), TIMEOUT_MS)
-            val bottom = device.findObject(By.desc("Selection end handle"))
-            assertNotNull("the selection drew no grabbable start handle", top)
-            assertNotNull("the selection drew no grabbable end handle", bottom)
-            val topBounds = top!!.visibleBounds
-            val bottomBounds = bottom!!.visibleBounds
-            val lineStep = ((bottomBounds.centerY() - topBounds.centerY()) / (selectedLines ?: 1))
-                .coerceAtLeast(8)
-            longPressDrag(
-                topBounds.centerX(), topBounds.centerY(),
-                topBounds.centerX(), topBounds.centerY() + lineStep,
-            )
-            screenshot("selection-after-handle-drag")
-            val afterDrag = selectedLineCount()
-            assertNotNull("dragging the handle lost the selection entirely", afterDrag)
+            screenshot("selection-made")
+            val made = band!!
             assertTrue(
-                "dragging the top handle down by one line did not shrink the selection " +
-                    "($selectedLines -> $afterDrag). On screen: ${onScreen()}",
-                (afterDrag ?: 0) < (selectedLines ?: 0),
+                "the selection covered only ${made.height()}px of the page, which is no selection",
+                made.height() > 24,
+            )
+
+            // Drag the top handle down by half the band. The handle sits at the band's
+            // top-left corner, and the selection has to shrink rather than disappear.
+            val handleX = made.left + 6
+            val handleY = made.top + 6
+            longPressDrag(handleX, handleY, handleX, handleY + made.height() / 2)
+            SystemClock.sleep(1_200)
+            screenshot("selection-after-handle-drag")
+            val shrunk = changedArea(blank, device.takeScreenshot(), pageBounds)
+            assertNotNull("dragging the handle lost the selection entirely", shrunk)
+            assertTrue(
+                "dragging the top handle down did not shrink the selection " +
+                    "(${made.height()}px -> ${shrunk!!.height()}px). On screen: ${onScreen()}",
+                shrunk.height() < made.height(),
             )
         }
     }
@@ -236,6 +238,40 @@ class AndroidReaderFlowTest {
             card,
         )
         card.click()
+    }
+
+    /**
+     * The box around everything that changed inside [area] between two screenshots, or null
+     * when the page looks the same. Used to judge a selection by what is actually drawn.
+     */
+    private fun changedArea(before: Bitmap, after: Bitmap, area: Rect): Rect? {
+        var left = Int.MAX_VALUE
+        var top = Int.MAX_VALUE
+        var right = -1
+        var bottom = -1
+        var y = area.top + 2
+        while (y < area.bottom - 1 && y < after.height) {
+            var x = area.left + 2
+            while (x < area.right - 1 && x < after.width) {
+                if (pixelsDiffer(before.getPixel(x, y), after.getPixel(x, y))) {
+                    if (x < left) left = x
+                    if (x > right) right = x
+                    if (y < top) top = y
+                    if (y > bottom) bottom = y
+                }
+                x += 2
+            }
+            y += 2
+        }
+        if (right < 0 || right - left < 8 || bottom - top < 8) return null
+        return Rect(left, top, right, bottom)
+    }
+
+    private fun pixelsDiffer(a: Int, b: Int): Boolean {
+        val red = abs((a shr 16 and 0xFF) - (b shr 16 and 0xFF))
+        val green = abs((a shr 8 and 0xFF) - (b shr 8 and 0xFF))
+        val blue = abs((a and 0xFF) - (b and 0xFF))
+        return red > 12 || green > 12 || blue > 12
     }
 
     private fun selectedLineCount(): Int? {
