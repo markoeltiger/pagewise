@@ -24,6 +24,7 @@ import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.font.PDType1Font
 import java.io.File
 import kotlin.math.abs
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -184,7 +185,11 @@ class AndroidReaderFlowTest {
             SystemClock.sleep(1_500)
             screenshot("highlight-saved")
             val saved = changedArea(blank, screenshotBitmap(), pageBounds)
-            assertNotNull("the saved highlight is not drawn on the page", saved)
+            assertNotNull(
+                "the saved highlight is not drawn on the page (highlights stored: " +
+                    "${storedHighlights()}). On screen: ${onScreen()}",
+                saved,
+            )
             val savedHeight = saved!!.height()
             assertTrue(
                 "the saved highlight does not sit on the selected lines " +
@@ -230,6 +235,13 @@ class AndroidReaderFlowTest {
                 .executeShellCommand("screencap -p /data/local/tmp/$name.png")
                 .use { descriptor -> java.io.FileInputStream(descriptor.fileDescriptor).readBytes() }
         }.onFailure { println("Pagewise: could not take the $name screenshot: ${it.message}") }
+    }
+
+    /** How many highlights the database holds for the seeded book, and on which pages. */
+    private fun storedHighlights(): String = runBlocking {
+        val rows = createDatabase().annotationDao().observeForBook(SEEDED_ID).first()
+        rows.joinToString(",") { "page ${it.pageIndex} ${it.color} ${it.boundsEncoded}" }
+            .ifBlank { "none" }
     }
 
     /** The progress rows this device holds for the seeded book, for messages that would guess. */
