@@ -313,6 +313,14 @@ fun ReaderScreen(
                             Box(
                                 Modifier.width(pageWidth).padding(vertical = 8.dp)
                                     .aspectRatio(image.width.toFloat() / image.height.toFloat())
+                                    // Exposes how much text is selected, which is what the
+                                    // emulator test reads back after dragging a handle (PW-063).
+                                    .semantics {
+                                        val current = selection
+                                        if (current != null && current.page == page) {
+                                            contentDescription = "Selected ${current.lines.size} lines"
+                                        }
+                                    }
                                     .drawWithContent {
                                         drawContent()
                                         // Persisted highlights, painted over the page bitmap.

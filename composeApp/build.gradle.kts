@@ -45,6 +45,16 @@ kotlin {
                 implementation(libs.koin.core)
             }
         }
+        val androidInstrumentedTest by getting {
+            dependencies {
+                implementation(libs.kotlin.test)
+                implementation(libs.androidx.test.ext.junit)
+                implementation(libs.androidx.test.runner)
+                implementation(libs.androidx.test.uiautomator)
+                implementation(project(":database"))
+                implementation(libs.pdfbox.android)
+            }
+        }
         val desktopMain by getting {
             dependencies {
                 implementation(project(":data"))
@@ -77,6 +87,8 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = "0.1.0"
+        // The Android emulator job drives the reader with real touch events (PW-063).
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
         getByName("release") { isMinifyEnabled = false }
