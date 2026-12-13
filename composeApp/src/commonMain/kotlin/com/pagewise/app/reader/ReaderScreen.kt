@@ -81,7 +81,7 @@ fun ReaderScreen(bookId: String, onClose: () -> Unit) {
     var book by remember { mutableStateOf<Book?>(null) }
     var doc by remember { mutableStateOf<PdfDocument?>(null) }
     var outline by remember { mutableStateOf<List<PdfOutlineItem>>(emptyList()) }
-    var load by remember(bookId) { mutableStateOf(ReaderLoad.Opening) }
+    var load by remember(bookId) { mutableStateOf<ReaderLoad>(ReaderLoad.Opening) }
     var attempt by remember(bookId) { mutableStateOf(0) }
     val listState = rememberLazyListState()
     val pages = remember { mutableStateMapOf<Int, ImageBitmap>() }
