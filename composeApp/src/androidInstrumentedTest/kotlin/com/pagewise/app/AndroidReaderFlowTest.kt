@@ -279,15 +279,6 @@ class AndroidReaderFlowTest {
         }
     }
 
-    private fun sendEvent(action: Int, x: Int, y: Int, time: Long) {
-        val event = MotionEvent.obtain(time, time, action, x.toFloat(), y.toFloat(), 0)
-        try {
-            instrumentation.sendPointerSync(event)
-        } finally {
-            event.recycle()
-        }
-    }
-
     /**
      * Puts a book on the device whose reading position was left by another device, so the
      * resume path has something real to resume from.
