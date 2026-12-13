@@ -7,6 +7,9 @@ set -uo pipefail
 
 adb shell wm dismiss-keyguard || true
 adb shell input keyevent KEYCODE_WAKEUP || true
+# An emulator "isn't responding" dialog covers the app and every flow fails for a reason
+# that is not the app's (PW-063).
+adb shell settings put global hide_error_dialogs 1 || true
 
 status=0
 ./gradlew :composeApp:connectedDebugAndroidTest --stacktrace || status=$?
