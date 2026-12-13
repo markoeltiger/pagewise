@@ -21,6 +21,7 @@ import com.pagewise.core.model.Collection
 import com.pagewise.core.model.Note
 import com.pagewise.core.model.ReadingProgress
 import com.pagewise.core.model.ReadingStatus
+import com.pagewise.core.model.latestPerBook
 import com.pagewise.core.repository.AnnotationRepository
 import com.pagewise.core.repository.BookImportInput
 import com.pagewise.core.repository.BookmarkRepository
@@ -98,6 +99,12 @@ class IdbProgressRepository(private val recorder: WebSyncRecorder = WebSyncRecor
     }
     override suspend fun getProgress(bookId: String, deviceId: String): ReadingProgress? =
         store.get("$bookId:$deviceId")
+
+    override suspend fun getLatestProgress(bookId: String): ReadingProgress? =
+        store.all().filter { it.bookId == bookId }.maxByOrNull { it.updatedAt }
+
+    override fun observeLatestProgress(): Flow<Map<String, ReadingProgress>> =
+        store.observeAll().map { list -> latestPerBook(list) }
 }
 
 class IdbAnnotationRepository(private val recorder: WebSyncRecorder = WebSyncRecorder()) : AnnotationRepository {

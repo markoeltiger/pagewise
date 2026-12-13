@@ -128,7 +128,7 @@ fun ReaderScreen(
             }
             doc = opened
             outline = runCatching { opened.outline() }.getOrDefault(emptyList())
-            val saved = progress.getProgress(bookId, deviceId())
+            val saved = progress.getLatestProgress(bookId)
             // Mark restored BEFORE scrolling: scrollToItem suspends until the list is
             // composed, and the list only renders once restored is true.
             restored = true

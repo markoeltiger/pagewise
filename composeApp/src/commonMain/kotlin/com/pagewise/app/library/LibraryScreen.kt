@@ -29,6 +29,8 @@ import com.pagewise.core.model.Book
 import com.pagewise.core.model.Collection
 import com.pagewise.core.repository.BookRepository
 import com.pagewise.core.repository.CollectionRepository
+import com.pagewise.core.repository.ReadingProgressRepository
+import com.pagewise.core.model.ReadingProgress
 import com.pagewise.core.usecase.GetLibrary
 import com.pagewise.pdf.PdfSource
 import com.pagewise.pdf.platformPdfEngine
@@ -51,6 +53,9 @@ fun LibraryScreen(onOpenBook: (String) -> Unit) {
     val bookRepo = koinInject<BookRepository>()
     val collectionRepo = koinInject<CollectionRepository>()
     val syncEngine = koinInject<SyncEngine>()
+    val progressRepo = koinInject<ReadingProgressRepository>()
+    // Where he stopped in each book, across devices, so the library can say it (PW-061).
+    val latestProgress by progressRepo.observeLatestProgress().collectAsState(initial = emptyMap())
     val scope = rememberCoroutineScope()
     val loadedBooks by getLibrary().collectAsState(initial = null)
     LaunchedEffect(loadedBooks) {
@@ -133,12 +138,20 @@ fun LibraryScreen(onOpenBook: (String) -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 items(books.size, key = { books[it].id }) { i ->
-                    BookCard(books[i], covers, onOpenBook, onEdit = { editingBook = books[i] })
+                    BookCard(
+                        books[i], covers, onOpenBook,
+                        progress = latestProgress[books[i].id],
+                        onEdit = { editingBook = books[i] },
+                    )
                 }
             }
             else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                items(books.size, key = { books[it].id }) { i ->
-                    BookRow(books[i], covers, onOpenBook, onEdit = { editingBook = books[i] })
+                items(books.size, key = { books[i].id }) { i ->
+                    BookRow(
+                        books[i], covers, onOpenBook,
+                        progress = latestProgress[books[i].id],
+                        onEdit = { editingBook = books[i] },
+                    )
                 }
             }
         }
@@ -338,6 +351,7 @@ private fun BookCard(
     book: Book,
     covers: MutableMap<String, ImageBitmap?>,
     onOpenBook: (String) -> Unit,
+    progress: ReadingProgress? = null,
     onEdit: () -> Unit,
 ) {
     val cover = rememberCover(book, covers)
@@ -357,8 +371,28 @@ private fun BookCard(
             maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(book.author ?: "", style = MaterialTheme.typography.labelMedium, color = InkSecondary,
             maxLines = 1)
-        Text(book.totalPages?.let { "$it pages" } ?: "",
-            style = MaterialTheme.typography.labelMedium, color = InkSecondary)
+        ReadingProgressLine(book, progress)
+    }
+}
+
+/** "Page 12 of 240 · 5%", or the page count when the book has not been opened. */
+@Composable
+private fun ReadingProgressLine(book: Book, progress: ReadingProgress?) {
+    val total = book.totalPages?.takeIf { it > 0 }
+    if (progress != null && total != null) {
+        val page = (progress.pageIndex + 1).coerceIn(1, total)
+        val percent = ((page.toFloat() / total) * 100).toInt()
+        Text(
+            "Page $page of $total \u00b7 $percent%",
+            style = MaterialTheme.typography.labelMedium,
+            color = Terracotta,
+            maxLines = 1,
+        )
+    } else {
+        Text(
+            book.totalPages?.let { "$it pages" } ?: "",
+            style = MaterialTheme.typography.labelMedium, color = InkSecondary,
+        )
     }
 }
 
@@ -367,6 +401,7 @@ private fun BookRow(
     book: Book,
     covers: MutableMap<String, ImageBitmap?>,
     onOpenBook: (String) -> Unit,
+    progress: ReadingProgress? = null,
     onEdit: () -> Unit,
 ) {
     val cover = rememberCover(book, covers)
@@ -381,9 +416,8 @@ private fun BookRow(
             Text(book.title, style = MaterialTheme.typography.titleMedium, color = Ink, maxLines = 1)
             Text(book.author ?: "", style = MaterialTheme.typography.bodyMedium, color = InkSecondary,
                 maxLines = 1)
+            ReadingProgressLine(book, progress)
         }
-        Text(book.totalPages?.let { "$it pages" } ?: "",
-            style = MaterialTheme.typography.labelMedium, color = InkSecondary)
         IconButton(onClick = onEdit) {
             Icon(AppIcons.MoreVert, contentDescription = "Edit", tint = InkSecondary)
         }

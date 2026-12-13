@@ -38,6 +38,16 @@ interface CollectionRepository {
 interface ReadingProgressRepository {
     suspend fun saveProgress(progress: ReadingProgress)
     suspend fun getProgress(bookId: String, deviceId: String): ReadingProgress?
+
+    /**
+     * Newest position for this book on any device (PW-061). Opening a book on the
+     * phone should land where the laptop left off, so resuming reads this rather
+     * than this device's own row.
+     */
+    suspend fun getLatestProgress(bookId: String): ReadingProgress?
+
+    /** Newest position per book, keyed by book id, so the library can show progress. */
+    fun observeLatestProgress(): Flow<Map<String, ReadingProgress>>
 }
 
 interface BookmarkRepository {

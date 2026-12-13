@@ -42,6 +42,9 @@ interface ReadingProgressDao {
     @Query("SELECT * FROM reading_progress WHERE bookId = :bookId ORDER BY updatedAtEpochMs DESC LIMIT 1")
     suspend fun getLatest(bookId: String): ReadingProgressEntity?
 
+    @Query("SELECT * FROM reading_progress ORDER BY updatedAtEpochMs DESC")
+    fun observeAll(): Flow<List<ReadingProgressEntity>>
+
     @Query("DELETE FROM reading_progress WHERE bookId = :bookId AND deviceId = :deviceId")
     suspend fun delete(bookId: String, deviceId: String)
 }

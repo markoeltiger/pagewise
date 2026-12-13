@@ -6,6 +6,7 @@ import com.pagewise.core.model.Bookmark
 import com.pagewise.core.model.Collection
 import com.pagewise.core.model.Note
 import com.pagewise.core.model.ReadingProgress
+import com.pagewise.core.model.latestPerBook
 import com.pagewise.core.model.ReadingStatus
 import com.pagewise.core.repository.AnnotationRepository
 import com.pagewise.core.repository.BookImportInput
@@ -115,6 +116,12 @@ class RoomReadingProgressRepository(private val db: PagewiseDatabase) : ReadingP
 
     override suspend fun getProgress(bookId: String, deviceId: String): ReadingProgress? =
         db.readingProgressDao().get(bookId, deviceId)?.toDomain()
+
+    override suspend fun getLatestProgress(bookId: String): ReadingProgress? =
+        db.readingProgressDao().getLatest(bookId)?.toDomain()
+
+    override fun observeLatestProgress(): Flow<Map<String, ReadingProgress>> =
+        db.readingProgressDao().observeAll().map { rows -> latestPerBook(rows.map { it.toDomain() }) }
 }
 
 class RoomAnnotationRepository(private val db: PagewiseDatabase) : AnnotationRepository {
