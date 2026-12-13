@@ -10,7 +10,7 @@ import com.pagewise.core.repository.ReadingProgressRepository
 import com.pagewise.data.AndroidBookFiles
 import com.pagewise.data.roomBookFileFetcher
 import com.pagewise.data.AndroidBookImport
-import com.pagewise.data.BookFileFetcher
+import com.pagewise.sync.BookFileFetcher
 import com.pagewise.data.StorageReconciler
 import com.pagewise.data.RoomAnnotationRepository
 import com.pagewise.data.RoomBookRepository

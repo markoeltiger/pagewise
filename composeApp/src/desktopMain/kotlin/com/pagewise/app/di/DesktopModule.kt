@@ -8,7 +8,7 @@ import com.pagewise.core.repository.NoteRepository
 import com.pagewise.core.repository.ReadingProgressRepository
 import com.pagewise.data.DesktopBookFiles
 import com.pagewise.data.DesktopBookImport
-import com.pagewise.data.BookFileFetcher
+import com.pagewise.sync.BookFileFetcher
 import com.pagewise.data.StorageReconciler
 import com.pagewise.data.roomBookFileFetcher
 import com.pagewise.data.RoomAnnotationRepository

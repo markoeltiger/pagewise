@@ -2,7 +2,7 @@ package com.pagewise.app.di
 
 import com.pagewise.app.idb.IdbBookFileSource
 import com.pagewise.app.idb.idbStoreFile
-import com.pagewise.data.BookFileFetcher
+import com.pagewise.sync.BookFileFetcher
 import com.pagewise.app.idb.IdbChangeApplier
 import com.pagewise.app.idb.IdbCursorStore
 import com.pagewise.app.idb.IdbOutboxStore

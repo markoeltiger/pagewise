@@ -49,7 +49,7 @@ import com.pagewise.core.repository.AnnotationRepository
 import com.pagewise.core.repository.BookRepository
 import com.pagewise.core.repository.BookmarkRepository
 import com.pagewise.core.repository.ReadingProgressRepository
-import com.pagewise.data.BookFileFetcher
+import com.pagewise.sync.BookFileFetcher
 import com.pagewise.pdf.PdfDocument
 import com.pagewise.pdf.PdfOutlineItem
 import com.pagewise.pdf.PdfSource

@@ -1,4 +1,4 @@
-package com.pagewise.data
+package com.pagewise.sync
 
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
