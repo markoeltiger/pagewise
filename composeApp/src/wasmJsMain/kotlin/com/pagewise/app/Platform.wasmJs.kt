@@ -11,10 +11,10 @@ actual fun deviceId(): String = pagewiseDeviceId()
 actual fun decodeImageBitmap(bytes: ByteArray): ImageBitmap =
     org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap()
 
-@kotlin.js.JsFun("(key) => window.localStorage.getItem(key)")
+@JsFun("(key) => window.localStorage.getItem(key)")
 private external fun uiFlagGet(key: String): String?
 
-@kotlin.js.JsFun("(key, value) => window.localStorage.setItem(key, value)")
+@JsFun("(key, value) => window.localStorage.setItem(key, value)")
 private external fun uiFlagSet(key: String, value: String)
 
 actual fun uiFlag(key: String): Boolean =
