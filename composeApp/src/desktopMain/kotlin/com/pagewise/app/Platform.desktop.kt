@@ -27,6 +27,9 @@ actual fun setUiFlag(key: String, value: Boolean) {
     runCatching { uiPrefs().putBoolean(key, value) }
 }
 
+/** Desktop JVMs have room for a sharp page; the scale still follows the display. */
+actual fun pageRenderScaleCap(): Float = 6f
+
 @androidx.compose.runtime.Composable
 actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {
     // Desktop navigates back via the reader toolbar button; no system back gesture.

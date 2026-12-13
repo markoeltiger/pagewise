@@ -57,6 +57,7 @@ import com.pagewise.pdf.PdfSource
 import com.pagewise.pdf.PdfTextSpan
 import com.pagewise.pdf.platformPdfEngine
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
@@ -95,6 +96,8 @@ fun ReaderScreen(
     var zoom by remember { mutableStateOf(1f) }
     var restored by remember { mutableStateOf(false) }
     var commentTarget by remember { mutableStateOf<Annotation?>(null) }
+    // How wide the page is actually drawn, in device pixels, at zoom 1 (PW-062).
+    var viewportWidthPx by remember(bookId) { mutableStateOf(0f) }
     // The text selection waiting for a colour (PW-060). Null means nothing is selected.
     var selection by remember(bookId) { mutableStateOf<ReaderSelection?>(null) }
 
@@ -178,12 +181,30 @@ fun ReaderScreen(
         )
     }
 
-    // Re-render on zoom change; render the pages around the viewport, load their text layer.
-    LaunchedEffect(zoom) { pages.clear() }
-    LaunchedEffect(currentPage.value, d, zoom) {
-        // Cap render scale: at 3x a page bitmap is already ~17MB, and Android heaps
-        // are small, so higher zoom pans over a 3x render instead of re-rendering bigger.
-        val renderScale = (1.5f * zoom).coerceAtMost(3f)
+    // Zoom is applied to the layout immediately, so the existing bitmap stretches while
+    // the gesture is live. Re-rendering waits for the zoom to settle (PW-062): rendering
+    // on every frame is what makes pinching stutter.
+    var settledZoom by remember(bookId) { mutableStateOf(zoom) }
+    LaunchedEffect(zoom) {
+        delay(ZOOM_SETTLE_MS)
+        if (settledZoom != zoom) {
+            settledZoom = zoom
+            pages.clear()
+        }
+    }
+
+    LaunchedEffect(currentPage.value, d, settledZoom, viewportWidthPx) {
+        // Render at the scale the display actually needs: one bitmap pixel per screen
+        // pixel at this zoom, with a little headroom. The cap comes from how much memory
+        // this device can spare for page bitmaps, not from a constant, so a phone that
+        // can hold a sharp page gets one and a small heap falls back to a smaller render
+        // instead of being killed (PW-062).
+        val pageSizePt = runCatching { d.pageSize(currentPage.value) }.getOrNull()
+        val renderScale = renderScaleFor(
+            displayWidthPx = viewportWidthPx * settledZoom,
+            pageWidthPt = pageSizePt?.width ?: 612f,
+            cap = pageRenderScaleCap(),
+        )
         for (page in (currentPage.value - 1)..(currentPage.value + 2)) {
             if (page in 0 until d.pageCount && !pages.containsKey(page)) {
                 val png = withContext(Dispatchers.Default) { d.renderPagePng(page, renderScale) }
@@ -198,10 +219,10 @@ fun ReaderScreen(
             }
         }
         // Evict far-away pages so large documents don't grow memory without bound
-        // (PW-024). +/-2 keeps at most 5 pages alive; Android heap is the constraint.
-        // Structured concurrency cancels the loop when the viewport moves
-        // between page renders; PDFBox itself is not interruptible mid-page.
-        val keep = (currentPage.value - 2)..(currentPage.value + 2)
+        // (PW-024). A sharp render at high zoom is a big bitmap, so keep fewer pages
+        // alive then; the text layer is small and stays wider.
+        val keepRadius = if (renderScale > SHARP_RENDER_THRESHOLD) 1 else 2
+        val keep = (currentPage.value - keepRadius)..(currentPage.value + keepRadius)
         pages.keys.filter { it !in keep }.forEach { pages.remove(it) }
         spans.keys.filter { it !in keep }.forEach { spans.remove(it) }
     }
@@ -265,7 +286,9 @@ fun ReaderScreen(
                     scope.launch { listState.scrollToItem(page.coerceIn(0, d.pageCount - 1)) }
                 }
             }
-            Box(Modifier.weight(1f).fillMaxHeight()) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
+                val measuredWidthPx = with(androidx.compose.ui.platform.LocalDensity.current) { maxWidth.toPx() }
+                LaunchedEffect(measuredWidthPx) { viewportWidthPx = measuredWidthPx }
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp),

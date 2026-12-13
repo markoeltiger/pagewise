@@ -12,6 +12,12 @@ expect fun decodeImageBitmap(bytes: ByteArray): ImageBitmap
 @androidx.compose.runtime.Composable
 expect fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit)
 
+/**
+ * Largest page-render scale this device can hold in memory (PW-062). Android answers
+ * from its heap limit; desktop and web have room for a sharp page.
+ */
+expect fun pageRenderScaleCap(): Float
+
 /** Read a persisted UI flag (false when never set). */
 expect fun uiFlag(key: String): Boolean
 

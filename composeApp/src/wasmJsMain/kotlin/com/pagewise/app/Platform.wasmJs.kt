@@ -24,6 +24,9 @@ actual fun setUiFlag(key: String, value: Boolean) {
     runCatching { uiFlagSet(key, if (value) "1" else "0") }
 }
 
+/** Browsers give a tab far more room than a phone; keep a ceiling so a 4K pinch stays sane. */
+actual fun pageRenderScaleCap(): Float = 6f
+
 @androidx.compose.runtime.Composable
 actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {
     // Browser back is not hooked yet (web shell is PW-011).
