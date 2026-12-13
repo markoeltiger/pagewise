@@ -75,24 +75,26 @@ class AndroidReaderFlowTest {
 
     @Test
     fun reopeningABookLandsOnTheLastPageReadElsewhere() {
-        seedBook(progressOnAnotherDevice = 2)
+        // A book with enough pages that the reader cannot show them all at once: a short
+        // book fits on one screen, and then "which page is showing" says nothing (PW-063).
+        seedBook(progressOnAnotherDevice = LAST_PAGE_INDEX)
         launchApp().use {
             openSeededBook()
-            // Which page is on screen is the flow itself: the third page's bitmap is only
-            // composed while it is visible.
-            val thirdPage = device.wait(Until.findObject(By.desc("Page 3")), READER_TIMEOUT_MS)
+            val lastPage = device.wait(Until.findObject(By.desc("Page $PAGE_COUNT")), READER_TIMEOUT_MS)
             assertNotNull(
                 "the book did not resume at the position another device left it on " +
-                    "(page 3 of 3). On screen: ${onScreen()}",
-                thirdPage,
+                    "(page $PAGE_COUNT of $PAGE_COUNT, stored ${storedProgress()}). " +
+                    "On screen: ${onScreen()}",
+                lastPage,
             )
-            screenshot("resume-page-3")
+            screenshot("resume-last-page")
             // And the counter has to say so too, on a phone-width toolbar.
             assertNotNull(
-                "the reader is on page 3 but its page counter does not say 3 / 3 " +
-                    "(display ${device.displayWidth}x${device.displayHeight}px, " +
+                "the reader is on page $PAGE_COUNT but its page counter does not say " +
+                    "$PAGE_COUNT / $PAGE_COUNT (display " +
+                    "${device.displayWidth}x${device.displayHeight}px, " +
                     "stored progress ${storedProgress()}). On screen: ${onScreen()}",
-                device.findObject(By.textContains("3 / 3")),
+                device.findObject(By.textContains("$PAGE_COUNT / $PAGE_COUNT")),
             )
         }
     }
@@ -107,13 +109,23 @@ class AndroidReaderFlowTest {
                 device.wait(Until.findObject(By.desc("Back to library")), READER_TIMEOUT_MS),
             )
 
-            // Long press on the page, then drag down over the text block.
-            val width = device.displayWidth
-            val height = device.displayHeight
-            longPressDrag(width / 2, (height * 0.32f).toInt(), width / 2, (height * 0.72f).toInt())
+            // Long press on the page itself, then drag down over the text block. The page
+            // does not fill the window (the contents sidebar takes the left of it), so the
+            // press has to be placed inside the page's own bounds.
+            val page = device.wait(Until.findObject(By.desc("Page 1")), READER_TIMEOUT_MS)
+            assertNotNull(
+                "the reader never drew the first page. On screen: ${onScreen()}",
+                page,
+            )
+            val pageBounds = page!!.visibleBounds
+            val pressX = pageBounds.centerX()
+            longPressDrag(
+                pressX, pageBounds.top + (pageBounds.height() * 0.3f).toInt(),
+                pressX, pageBounds.top + (pageBounds.height() * 0.8f).toInt(),
+            )
 
             assertNotNull(
-                "selecting text did not show the colour bar",
+                "selecting text did not show the colour bar. On screen: ${onScreen()}",
                 device.wait(Until.findObject(By.text("Cancel")), TIMEOUT_MS),
             )
             val selectedLines = selectedLineCount()
@@ -246,13 +258,13 @@ class AndroidReaderFlowTest {
     }
 
     /**
-     * Puts a three page book on the device whose reading position was left on page 3 by
-     * another device, so the resume path has something real to resume from.
+     * Puts a book on the device whose reading position was left by another device, so the
+     * resume path has something real to resume from.
      */
     private fun seedBook(progressOnAnotherDevice: Int) {
         val booksDir = File(instrumentation.targetContext.filesDir, "books").apply { mkdirs() }
         val pdf = File(booksDir, "instrumented-book.pdf")
-        writeThreePagePdf(pdf)
+        writeBookPdf(pdf)
 
         val db = createDatabase()
         val now = System.currentTimeMillis()
@@ -265,7 +277,7 @@ class AndroidReaderFlowTest {
                     description = null,
                     filePath = pdf.absolutePath,
                     fileHash = "instrumented",
-                    totalPages = 3,
+                    totalPages = PAGE_COUNT,
                     readingStatus = "READING",
                     createdAtEpochMs = now,
                     updatedAtEpochMs = now,
@@ -285,9 +297,9 @@ class AndroidReaderFlowTest {
     }
 
     /** Six lines of text on a landscape page, so a selection has something to cover. */
-    private fun writeThreePagePdf(file: File) {
+    private fun writeBookPdf(file: File) {
         PDDocument().use { doc ->
-            repeat(3) { pageIndex ->
+            repeat(PAGE_COUNT) { pageIndex ->
                 val page = PDPage(PDRectangle(PDRectangle.A4.height, PDRectangle.A4.width))
                 doc.addPage(page)
                 PDPageContentStream(doc, page).use { stream ->
@@ -306,6 +318,8 @@ class AndroidReaderFlowTest {
     }
 
     private companion object {
+        const val PAGE_COUNT = 12
+        const val LAST_PAGE_INDEX = PAGE_COUNT - 1
         const val APP_TIMEOUT_MS = 20_000L
         const val TIMEOUT_MS = 15_000L
         const val READER_TIMEOUT_MS = 25_000L
