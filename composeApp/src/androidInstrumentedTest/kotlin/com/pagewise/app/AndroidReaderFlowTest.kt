@@ -171,14 +171,16 @@ class AndroidReaderFlowTest {
             )
 
             // Saving it as a highlight: the stored rectangle has to land on the same lines.
-            // This is the same mapping the selection band uses, checked against a real
-            // window width (PW-064).
-            val swatch = device.wait(Until.findObject(By.desc("Highlight Amber")), 8_000)
+            // This is the same mapping the selection band uses, checked against a real window
+            // width (PW-064). The swatch is found by its colour rather than through the
+            // accessibility tree, which does not reliably carry the colour bar on this
+            // emulator.
+            val amber = findColorCenter(screenshotBitmap(), AMBER, bottom = true)
             assertNotNull(
                 "the colour bar never offered a colour to save with. On screen: ${onScreen()}",
-                swatch,
+                amber,
             )
-            swatch!!.click()
+            device.click(amber!!.first, amber.second)
             SystemClock.sleep(1_500)
             screenshot("highlight-saved")
             val saved = changedArea(blank, screenshotBitmap(), pageBounds)
@@ -259,6 +261,40 @@ class AndroidReaderFlowTest {
             card,
         )
         card.click()
+    }
+
+    /**
+     * The middle of the largest patch of [colour] on screen, searching the bottom of the
+     * screen for the colour bar, or the whole screen when [bottom] is false.
+     */
+    private fun findColorCenter(bitmap: Bitmap, colour: Int, bottom: Boolean): Pair<Int, Int>? {
+        val startY = if (bottom) bitmap.height * 3 / 4 else 0
+        var sumX = 0L
+        var sumY = 0L
+        var count = 0
+        var y = startY
+        while (y < bitmap.height) {
+            var x = 0
+            while (x < bitmap.width) {
+                val pixel = bitmap.getPixel(x, y)
+                if (closeTo(pixel, colour)) {
+                    sumX += x
+                    sumY += y
+                    count++
+                }
+                x += 2
+            }
+            y += 2
+        }
+        if (count < 40) return null
+        return (sumX / count).toInt() to (sumY / count).toInt()
+    }
+
+    private fun closeTo(pixel: Int, colour: Int): Boolean {
+        val red = abs((pixel shr 16 and 0xFF) - (colour shr 16 and 0xFF))
+        val green = abs((pixel shr 8 and 0xFF) - (colour shr 8 and 0xFF))
+        val blue = abs((pixel and 0xFF) - (colour and 0xFF))
+        return red <= 18 && green <= 18 && blue <= 18
     }
 
     /** The screen as a bitmap, for judging what is actually drawn on the page. */
@@ -406,6 +442,8 @@ class AndroidReaderFlowTest {
     }
 
     private companion object {
+        // The amber swatch in the reader's colour bar.
+        const val AMBER = 0xE8A33D
         const val PAGE_COUNT = 12
         const val LAST_PAGE_INDEX = PAGE_COUNT - 1
         const val APP_TIMEOUT_MS = 20_000L
