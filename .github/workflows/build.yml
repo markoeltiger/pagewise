@@ -55,10 +55,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
-          script: |
-            ./gradlew :composeApp:connectedDebugAndroidTest --stacktrace || gradle_status=$?
-            bash scripts/pull-device-shots.sh || true
-            exit ${gradle_status:-0}
+          script: bash scripts/run-android-tests.sh
       - name: Name the flow that broke
         if: always()
         run: python3 scripts/android-flow-summary.py

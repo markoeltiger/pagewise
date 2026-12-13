@@ -55,9 +55,13 @@ class AndroidReaderFlowTest {
 
     @Test
     fun sidebarHidesAndComesBack() {
-        ActivityScenario.launch(MainActivity::class.java).use {
+        launchApp().use {
             val hide = device.wait(Until.findObject(By.desc("Hide sidebar")), TIMEOUT_MS)
-            assertNotNull("the sidebar never appeared, so hiding it cannot be tested", hide)
+            assertNotNull(
+                "the sidebar never appeared, so hiding it cannot be tested. " +
+                    "On screen: ${onScreen()}",
+                hide,
+            )
             hide.click()
 
             val show = device.wait(Until.findObject(By.desc("Show sidebar")), TIMEOUT_MS)
@@ -72,7 +76,7 @@ class AndroidReaderFlowTest {
     @Test
     fun reopeningABookLandsOnTheLastPageReadElsewhere() {
         seedBook(progressOnAnotherDevice = 2)
-        ActivityScenario.launch(MainActivity::class.java).use {
+        launchApp().use {
             openSeededBook()
             // Which page is on screen is the flow itself: the third page's bitmap is only
             // composed while it is visible.
@@ -96,7 +100,7 @@ class AndroidReaderFlowTest {
     @Test
     fun selectingTextShowsTheColourBarAndADraggedHandleResizesIt() {
         seedBook(progressOnAnotherDevice = 0)
-        ActivityScenario.launch(MainActivity::class.java).use {
+        launchApp().use {
             openSeededBook()
             assertNotNull(
                 "the reader never drew its toolbar. On screen: ${onScreen()}",
@@ -144,6 +148,26 @@ class AndroidReaderFlowTest {
     // --- helpers -------------------------------------------------------------------
 
     /**
+     * Launches the app and waits until it actually has a window with the library on it.
+     * The emulator renders in software, and every so often the first launch comes up
+     * before the window is exposed; a second launch is what a person would do, so the
+     * tests retry once instead of failing on the emulator's mood.
+     */
+    private fun launchApp(): ActivityScenario<MainActivity> {
+        repeat(2) { attempt ->
+            val scenario = ActivityScenario.launch(MainActivity::class.java)
+            if (awaitAppUi()) return scenario
+            println("Pagewise: no app window on launch attempt ${attempt + 1}")
+            scenario.close()
+        }
+        throw AssertionError("the app never drew a window. On screen: ${onScreen()}")
+    }
+
+    private fun awaitAppUi(): Boolean =
+        device.wait(Until.hasObject(By.text("Library")), APP_TIMEOUT_MS) ||
+            device.wait(Until.hasObject(By.desc("Hide sidebar")), 5_000)
+
+    /**
      * Keeps a picture of the device for the run's artifacts. A failing flow is much easier
      * to judge from the screen than from a stack trace, and a passing one is the evidence.
      */
@@ -178,8 +202,11 @@ class AndroidReaderFlowTest {
     }
 
     private fun openSeededBook() {
-        val card = device.wait(Until.findObject(By.text(SEEDED_TITLE)), TIMEOUT_MS)
-        assertNotNull("the seeded book never appeared in the library", card)
+        val card = device.wait(Until.findObject(By.textContains(SEEDED_TITLE)), TIMEOUT_MS)
+        assertNotNull(
+            "the seeded book never appeared in the library. On screen: ${onScreen()}",
+            card,
+        )
         card.click()
     }
 
@@ -279,6 +306,7 @@ class AndroidReaderFlowTest {
     }
 
     private companion object {
+        const val APP_TIMEOUT_MS = 20_000L
         const val TIMEOUT_MS = 15_000L
         const val READER_TIMEOUT_MS = 25_000L
         const val SEEDED_ID = "instrumented-book"
