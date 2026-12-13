@@ -123,11 +123,10 @@ class AndroidReaderFlowTest {
             val fromY = pageBounds.top + (pageBounds.height() * 0.2f).toInt()
             val toY = pageBounds.top + (pageBounds.height() * 0.65f).toInt()
 
-            // The emulator drops pointer events while it is busy, and a long press that
-            // loses its moves leaves no selection at all. Three attempts, then a failure
-            // that says so (PW-063).
+            // Two attempts: a gesture is now one well-formed gesture, so a second go only
+            // covers the emulator losing an injection while it is busy (PW-063).
             var selectedLines: Int? = null
-            repeat(3) { attempt ->
+            repeat(2) { attempt ->
                 if (selectedLines == null) {
                     longPressDrag(pressX, fromY, pressX, toY)
                     if (device.wait(Until.hasObject(By.text("Cancel")), 4_000)) {
@@ -253,16 +252,31 @@ class AndroidReaderFlowTest {
         sendEvent(MotionEvent.ACTION_DOWN, fromX, fromY, downTime)
         SystemClock.sleep(800)
         val steps = 14
-        var time = downTime + 800
         for (i in 1..steps) {
-            time += 36
             val x = fromX + (toX - fromX) * i / steps
             val y = fromY + (toY - fromY) * i / steps
-            sendEvent(MotionEvent.ACTION_MOVE, x, y, time)
-            SystemClock.sleep(24)
+            sendEvent(MotionEvent.ACTION_MOVE, x, y, downTime)
+            SystemClock.sleep(36)
         }
-        sendEvent(MotionEvent.ACTION_UP, toX, toY, time + 24)
+        sendEvent(MotionEvent.ACTION_UP, toX, toY, downTime)
         SystemClock.sleep(400)
+    }
+
+    /**
+     * One event of a gesture. The down time stays the same for the whole gesture and the
+     * event time is the moment it is sent: a move that carries its own down time does not
+     * belong to the same gesture, and Compose drops it, which is why the long press used to
+     * land only some of the time (PW-063).
+     */
+    private fun sendEvent(action: Int, x: Int, y: Int, downTime: Long) {
+        val event = MotionEvent.obtain(
+            downTime, SystemClock.uptimeMillis(), action, x.toFloat(), y.toFloat(), 0,
+        )
+        try {
+            instrumentation.sendPointerSync(event)
+        } finally {
+            event.recycle()
+        }
     }
 
     private fun sendEvent(action: Int, x: Int, y: Int, time: Long) {
