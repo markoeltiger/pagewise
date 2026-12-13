@@ -38,7 +38,7 @@ fun ReadingProgress.toEntity(): ReadingProgressEntity = ReadingProgressEntity(
 )
 
 private fun encodeBounds(bounds: List<PageRect>): String =
-    bounds.joinToString(";") { "${'$'}{it.left},${'$'}{it.top},${'$'}{it.right},${'$'}{it.bottom}" }
+    bounds.joinToString(";") { "${it.left},${it.top},${it.right},${it.bottom}" }
 
 private fun decodeBounds(encoded: String): List<PageRect> =
     encoded.split(';').filter { it.isNotBlank() }.mapNotNull { part ->
