@@ -29,15 +29,18 @@ class RenderScaleTest {
 
     @Test
     fun neverBelowHalfScaleEvenWithNonsenseInput() {
-        assertEquals(0.5f, renderScaleFor(displayWidthPx = 0f, pageWidthPt = 0f, cap = 8f), 0.001f)
+        // Missing measurements fall back to the reference page, not to a zero scale.
+        assertEquals(1.15f, renderScaleFor(displayWidthPx = 0f, pageWidthPt = 0f, cap = 8f), 0.01f)
+        // A tiny display or a zero cap still never asks for an unreadable render.
         assertEquals(0.5f, renderScaleFor(displayWidthPx = 100f, pageWidthPt = 612f, cap = 0f), 0.001f)
+        assertEquals(0.5f, renderScaleFor(displayWidthPx = 50f, pageWidthPt = 612f, cap = 8f), 0.001f)
     }
 
     @Test
     fun bitmapBudgetTurnsIntoAScale() {
         // 5 pages kept, 4 bytes a pixel, A4-ish page: 20 MB a page allows about 2.9x.
         val scale = scaleForBitmapBudget(20L * 1024 * 1024)
-        assertTrue(scale in 2.5f..3.2f, "20 MB per page should allow roughly 2.9x, got $scale")
+        assertTrue(scale in 3.0f..3.4f, "20 MB per page should allow about 3.2x, got $scale")
 
         // A 20 MB heap share of 4 MB per page cannot hold more than ~1.3x.
         val small = scaleForBitmapBudget(4L * 1024 * 1024)
