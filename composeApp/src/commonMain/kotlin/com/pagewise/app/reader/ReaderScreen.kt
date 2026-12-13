@@ -676,11 +676,13 @@ private fun ReaderToolbar(
     onClose: () -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxWidth().height(52.dp).background(RailDark)) {
-        // A narrow phone cannot hold every control at once, and the page counter is the one
-        // that has to survive: the zoom buttons drop out below 360dp and pinching still
-        // zooms. Without this the counter was laid out past the right edge and vanished
-        // (PW-063).
-        val compact = maxWidth < 360.dp
+        // The toolbar shares a phone with the app's rail, so it has about 348dp to work
+        // with, and every control at once does not fit. What gives way, in order: the book
+        // title first (the library already says what you are reading), then the zoom buttons
+        // on a very narrow window, where pinching still zooms. The page counter never gives
+        // way: it used to be laid out past the right edge and vanish (PW-063).
+        val showTitle = maxWidth >= 420.dp
+        val showZoom = maxWidth >= 300.dp
         Row(
             Modifier.fillMaxSize().padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -691,11 +693,15 @@ private fun ReaderToolbar(
             ) {
                 Text("←", color = OnDark, fontSize = 18.sp)
             }
-            Text(
-                "My library / $title", color = OnDarkSecondary, fontSize = 13.sp,
-                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-            )
-            if (!compact) {
+            if (showTitle) {
+                Text(
+                    "My library / $title", color = OnDarkSecondary, fontSize = 13.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                )
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
+            if (showZoom) {
                 IconButton(
                     onClick = { onZoom(0.8f) },
                     modifier = Modifier.semantics { contentDescription = "Zoom out" },

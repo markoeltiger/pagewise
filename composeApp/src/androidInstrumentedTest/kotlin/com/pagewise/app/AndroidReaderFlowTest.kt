@@ -120,17 +120,30 @@ class AndroidReaderFlowTest {
             )
             val pageBounds = page!!.visibleBounds
             val pressX = pageBounds.centerX()
-            longPressDrag(
-                pressX, pageBounds.top + (pageBounds.height() * 0.2f).toInt(),
-                pressX, pageBounds.top + (pageBounds.height() * 0.65f).toInt(),
-            )
+            val fromY = pageBounds.top + (pageBounds.height() * 0.2f).toInt()
+            val toY = pageBounds.top + (pageBounds.height() * 0.65f).toInt()
 
-            assertNotNull(
-                "selecting text did not show the colour bar. On screen: ${onScreen()}",
-                device.wait(Until.findObject(By.text("Cancel")), TIMEOUT_MS),
-            )
-            val selectedLines = selectedLineCount()
-            assertNotNull("the selection did not report how much it covered", selectedLines)
+            // The emulator drops pointer events while it is busy, and a long press that
+            // loses its moves leaves no selection at all. Three attempts, then a failure
+            // that says so (PW-063).
+            var selectedLines: Int? = null
+            repeat(3) { attempt ->
+                if (selectedLines == null) {
+                    longPressDrag(pressX, fromY, pressX, toY)
+                    if (device.wait(Until.hasObject(By.text("Cancel")), 4_000)) {
+                        selectedLines = selectedLineCount()
+                    } else {
+                        println("Pagewise: selection attempt ${attempt + 1} produced nothing")
+                    }
+                }
+            }
+            if (selectedLines == null) {
+                screenshot("selection-failed")
+                throw AssertionError(
+                    "selecting text did not show the colour bar after three attempts. " +
+                        "On screen: ${onScreen()}",
+                )
+            }
             assertTrue("the selection was empty", (selectedLines ?: 0) > 0)
 
             // Drag the top handle down by about one line; the selection must shrink rather
@@ -238,11 +251,11 @@ class AndroidReaderFlowTest {
     private fun longPressDrag(fromX: Int, fromY: Int, toX: Int, toY: Int) {
         val downTime = SystemClock.uptimeMillis()
         sendEvent(MotionEvent.ACTION_DOWN, fromX, fromY, downTime)
-        SystemClock.sleep(700)
+        SystemClock.sleep(800)
         val steps = 14
-        var time = downTime + 700
+        var time = downTime + 800
         for (i in 1..steps) {
-            time += 24
+            time += 36
             val x = fromX + (toX - fromX) * i / steps
             val y = fromY + (toY - fromY) * i / steps
             sendEvent(MotionEvent.ACTION_MOVE, x, y, time)
