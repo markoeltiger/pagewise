@@ -92,7 +92,11 @@ class AndroidReaderFlowTest {
             // screen, and at phone width the contents sidebar leaves a narrow page column,
             // so several pages fit at once and the counter reads an earlier page even though
             // the reader did land on the last one (PW-063 report: page sizing on a phone).
-            println("Pagewise: resumed, stored progress ${storedProgress()}, on screen ${onScreen()}")
+            println(
+                "Pagewise: resumed on a window of ${device.displayWidth}x${device.displayHeight}px " +
+                    "at density ${instrumentation.targetContext.resources.displayMetrics.density}, " +
+                    "stored progress ${storedProgress()}, on screen ${onScreen()}",
+            )
         }
     }
 
@@ -181,21 +185,14 @@ class AndroidReaderFlowTest {
      * to judge from the screen than from a stack trace, and a passing one is the evidence.
      */
     private fun screenshot(name: String) {
-        val dir = File(instrumentation.targetContext.filesDir, "shots").apply { mkdirs() }
-        val file = File(dir, "$name.png")
-        if (!runCatching { device.takeScreenshot(file) }.getOrDefault(false)) {
-            println("Pagewise: could not take the $name screenshot")
-            return
-        }
-        // Gradle uninstalls the app when the run ends, which takes its files with it.
-        // /data/local/tmp belongs to the shell user and outlives the uninstall, so the
-        // screenshot is copied there for the job to collect.
+        // Taken by the shell user straight into /data/local/tmp: Gradle uninstalls the app
+        // when the run ends, which takes its own files with it, and only the shell can
+        // write somewhere the job can still collect (PW-063).
         runCatching {
-            val command = "run-as com.pagewise.app cp files/shots/$name.png /data/local/tmp/$name.png"
-            instrumentation.uiAutomation.executeShellCommand(command).use { descriptor ->
-                java.io.FileInputStream(descriptor.fileDescriptor).readBytes()
-            }
-        }.onFailure { println("Pagewise: could not copy the $name screenshot out: ${it.message}") }
+            instrumentation.uiAutomation
+                .executeShellCommand("screencap -p /data/local/tmp/$name.png")
+                .use { descriptor -> java.io.FileInputStream(descriptor.fileDescriptor).readBytes() }
+        }.onFailure { println("Pagewise: could not take the $name screenshot: ${it.message}") }
     }
 
     /** The progress rows this device holds for the seeded book, for messages that would guess. */
