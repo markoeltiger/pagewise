@@ -14,6 +14,10 @@ FLOWS = {
     "sidebarHidesAndComesBack": "Hide the sidebar and get it back",
     "reopeningABookLandsOnTheLastPageReadElsewhere": "Reopen a book where it was left",
     "selectingTextShowsTheColourBarAndADraggedHandleResizesIt": "Select text, then drag a selection handle",
+    "theSystemOffersPagewiseForAPdfAndNotForOtherFiles": "Pagewise in the Open with menu",
+    "openingAPdfFromAnotherAppLandsInTheReader": "Open a PDF handed over by another app",
+    "aSecondDocumentOpensInTheAppThatIsAlreadyRunning": "Open a second PDF in the running app",
+    "aFileThatIsNotAPdfSaysSo": "Say so when the file is not a PDF",
 }
 
 RESULT_GLOBS = [

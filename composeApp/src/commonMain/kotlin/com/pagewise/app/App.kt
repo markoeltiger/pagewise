@@ -4,9 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +68,17 @@ fun App(initialBookId: String? = null) {
                 mutableStateOf(if (initialBookId != null) Destination.Reader else Destination.Library)
             }
             var openBookId by remember { mutableStateOf(initialBookId) }
+            // A document handed over by another app, and the reason one could not be opened
+            // (PW-065). The platform captures the intent; this is where it lands.
+            var documentError by remember { mutableStateOf<String?>(null) }
+            IncomingDocumentReceiver(
+                onOpened = { bookId ->
+                    documentError = null
+                    openBookId = bookId
+                    current = Destination.Reader
+                },
+                onFailed = { message -> documentError = message },
+            )
             // One chrome flag for the whole shell: the sidebar is navigation, and
             // inside the reader it is part of the same chrome (PW-059).
             val chromeHidden by ChromePrefs.hidden.collectAsState()
@@ -107,6 +120,17 @@ fun App(initialBookId: String? = null) {
                     // a slim handle on the left edge, always on screen.
                     if (chromeHidden) {
                         ShowChromeHandle(onClick = { ChromePrefs.set(false) })
+                    }
+                    // A file the reader cannot open says so, and stays where the user was.
+                    documentError?.let { message ->
+                        AlertDialog(
+                            onDismissRequest = { documentError = null },
+                            confirmButton = {
+                                TextButton(onClick = { documentError = null }) { Text("OK") }
+                            },
+                            title = { Text("Could not open that document") },
+                            text = { Text(message) },
+                        )
                     }
                 }
             }
