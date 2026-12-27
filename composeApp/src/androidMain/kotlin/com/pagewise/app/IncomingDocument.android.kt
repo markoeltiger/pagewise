@@ -40,7 +40,7 @@ private const val PDF_MIME = "application/pdf"
  */
 fun ComponentActivity.captureIncomingDocument(intent: Intent?) {
     val action = intent?.action ?: return
-    val uri: Uri? = when (action) {
+    val uri = when (action) {
         Intent.ACTION_VIEW -> intent.data
         Intent.ACTION_SEND -> intent.stream()
         else -> null
