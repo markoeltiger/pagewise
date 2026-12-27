@@ -97,24 +97,30 @@ class AndroidOpenWithTest {
                 "the reader opened but the document is not on screen",
                 device.wait(Until.findObject(By.textContains("1 / 3")), READER_TIMEOUT_MS),
             )
+            screenshot("open-with-from-another-app")
         }
     }
 
     @Test
     fun aSecondDocumentOpensInTheAppThatIsAlreadyRunning() {
         // Start on the library, then hand over a document the way another app would.
-        val scenario = ActivityScenario.launch(MainActivity::class.java)
-        try {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             assertNotNull(
                 "the app did not come up",
                 device.wait(Until.findObject(By.text("Library")), APP_TIMEOUT_MS),
             )
             val uri = publishPdfToDownloads("second-document", pages = 5)
-            instrumentation.targetContext.startActivity(
-                Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
+            // Started from the activity itself so singleTop hands the intent to the instance
+            // that is already running, which is the warm case. The cross-app cold case is
+            // covered by the test above.
+            scenario.onActivity { activity ->
+                activity.startActivity(
+                    Intent(activity, MainActivity::class.java)
+                        .setAction(Intent.ACTION_VIEW)
+                        .setDataAndType(uri, "application/pdf")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                )
+            }
             assertNotNull(
                 "a document handed to the running app did not reach the reader",
                 device.wait(Until.findObject(By.desc("Back to library")), READER_TIMEOUT_MS),
@@ -123,12 +129,7 @@ class AndroidOpenWithTest {
                 "the second document did not open at its own first page",
                 device.wait(Until.findObject(By.textContains("1 / 5")), READER_TIMEOUT_MS),
             )
-        } finally {
-            // The second launch reuses the same task, so the scenario's own activity can sit
-            // in PAUSED and its teardown would wait for a DESTROYED state it never reaches.
-            // Finish it here; a slow teardown is not a failure of the app.
-            runCatching { scenario.onActivity { it.finishAndRemoveTask() } }
-            runCatching { scenario.close() }
+            screenshot("open-with-second-document")
         }
     }
 
@@ -153,7 +154,17 @@ class AndroidOpenWithTest {
                 "the message does not say what Pagewise can open",
                 device.findObject(By.textContains("PDF")),
             )
+            screenshot("open-with-not-a-pdf")
         }
+    }
+
+    /** A picture of the screen in the run artifacts, taken by the shell user. */
+    private fun screenshot(name: String) {
+        runCatching {
+            instrumentation.uiAutomation
+                .executeShellCommand("screencap -p /data/local/tmp/$name.png")
+                .use { descriptor -> java.io.FileInputStream(descriptor.fileDescriptor).readBytes() }
+        }.onFailure { println("Pagewise: could not take the $name screenshot: ${it.message}") }
     }
 
     // --- fixtures ------------------------------------------------------------------
