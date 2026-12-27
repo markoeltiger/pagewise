@@ -103,7 +103,8 @@ class AndroidOpenWithTest {
     @Test
     fun aSecondDocumentOpensInTheAppThatIsAlreadyRunning() {
         // Start on the library, then hand over a document the way another app would.
-        ActivityScenario.launch(MainActivity::class.java).use {
+        val scenario = ActivityScenario.launch(MainActivity::class.java)
+        try {
             assertNotNull(
                 "the app did not come up",
                 device.wait(Until.findObject(By.text("Library")), APP_TIMEOUT_MS),
@@ -122,6 +123,12 @@ class AndroidOpenWithTest {
                 "the second document did not open at its own first page",
                 device.wait(Until.findObject(By.textContains("1 / 5")), READER_TIMEOUT_MS),
             )
+        } finally {
+            // The second launch reuses the same task, so the scenario's own activity can sit
+            // in PAUSED and its teardown would wait for a DESTROYED state it never reaches.
+            // Finish it here; a slow teardown is not a failure of the app.
+            runCatching { scenario.onActivity { it.finishAndRemoveTask() } }
+            runCatching { scenario.close() }
         }
     }
 
@@ -132,7 +139,9 @@ class AndroidOpenWithTest {
             mimeType = "text/plain",
             bytes = "This is not a PDF, it is a note.".toByteArray(),
         )
-        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "text/plain")
+        val intent = Intent(instrumentation.targetContext, MainActivity::class.java)
+            .setAction(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "text/plain")
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
         ActivityScenario.launch<MainActivity>(intent).use {
