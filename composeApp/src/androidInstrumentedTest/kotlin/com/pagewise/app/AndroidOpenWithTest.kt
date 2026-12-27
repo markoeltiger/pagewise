@@ -104,7 +104,12 @@ class AndroidOpenWithTest {
     @Test
     fun aSecondDocumentOpensInTheAppThatIsAlreadyRunning() {
         // Start on the library, then hand over a document the way another app would.
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        // Deliberately not closed: once singleTop has delivered the second document the
+        // scenario's last lifecycle transition is PAUSED and close() waits 45 seconds for a
+        // DESTROYED state that has already happened. The assertions below are the test; the
+        // suite ends the process.
+        val scenario = ActivityScenario.launch(MainActivity::class.java)
+        run {
             assertNotNull(
                 "the app did not come up",
                 device.wait(Until.findObject(By.text("Library")), APP_TIMEOUT_MS),
@@ -130,6 +135,9 @@ class AndroidOpenWithTest {
                 device.wait(Until.findObject(By.textContains("1 / 5")), READER_TIMEOUT_MS),
             )
             screenshot("open-with-second-document")
+            // Leave the app where the next test expects to find it.
+            runCatching { device.pressBack() }
+            runCatching { scenario.onActivity { it.finishAndRemoveTask() } }
         }
     }
 
